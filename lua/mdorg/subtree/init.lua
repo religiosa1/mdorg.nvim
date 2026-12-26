@@ -34,12 +34,7 @@ end
 ---Cursor is on a heading line (any line of a setext heading).
 ---@return boolean
 function M.is_heading()
-	local subtree = Ops.current()
-	if not subtree then
-		return false
-	end
-	local row = vim.api.nvim_win_get_cursor(0)[1]
-	return row <= subtree.headings[subtree.index].last
+	return require("mdorg.subtree.headings").is_heading_line(vim.fn.line("."))
 end
 
 ---Promotes every heading of the subtree one level (org-promote-subtree).
@@ -138,22 +133,6 @@ function M.regions(_, ai_type)
 	end, Ops.ranges(ai_type))
 end
 
----Visually selects the subtree. A count, or repeating it in visual mode, selects the
----enclosing subtrees. For `x` and `o` mappings.
----@param kind "subtree"
----@param ai_type mdorg.TextobjectType
----@return boolean # false outside a subtree, or for an empty body
-function M.select_textobject(kind, ai_type)
-	return Region.select(M.regions(kind, ai_type))
-end
-
----Same textobject as a mini.ai spec:
----`custom_textobjects = { R = require("mdorg.subtree").mini_ai_spec("subtree") }`
----@param kind "subtree"
-function M.mini_ai_spec(kind)
-	return Region.mini_ai_spec(function(ai_type)
-		return M.regions(kind, ai_type)
-	end)
-end
+M.select_textobject, M.mini_ai_spec = Region.textobject_functions(M.regions)
 
 return M

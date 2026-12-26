@@ -1,6 +1,7 @@
 -- Buffer edits on the subtree under the cursor.
 local Headings = require("mdorg.subtree.headings")
 local Model = require("mdorg.subtree.model")
+local Region = require("mdorg.region")
 
 local M = {}
 
@@ -248,10 +249,7 @@ function M.ranges(ai_type)
 		local first, last = outer.first, outer.last
 		if ai_type == "i" then
 			first = headings[index].last + 1
-			local lines = vim.api.nvim_buf_get_lines(buf, first - 1, last, false)
-			while last >= first and lines[last - first + 1]:match("^%s*$") do
-				last = last - 1
-			end
+			last = Region.without_blank_end(headings[index].last, last)
 		end
 		if first <= last then
 			table.insert(ranges, { first = first, last = last })

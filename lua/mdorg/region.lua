@@ -25,6 +25,21 @@ function M.linewise(first, last)
 	}
 end
 
+---Empty when the end is before the start
+---@param from_line integer 1-based
+---@param from_col integer 1-based
+---@param to_line integer
+---@param to_col integer inclusive
+---@return mdorg.Region
+function M.charwise(from_line, from_col, to_line, to_col)
+	local is_empty = to_line == from_line and to_col < from_col
+	return {
+		from = { line = from_line, col = from_col },
+		to = not is_empty and { line = to_line, col = to_col } or nil,
+		vis_mode = "v",
+	}
+end
+
 ---@param lnum integer
 ---@return boolean
 local function is_blank(lnum)
@@ -172,6 +187,28 @@ function M.mini_ai_spec(get_regions, get_others)
 			return get_others and get_others(ai_type) or {}
 		end
 		return M.pick(get_regions(ai_type), opts.n_times) or {}
+	end
+end
+
+---@alias mdorg.GetRegions fun(kind: string, ai_type: mdorg.TextobjectType): mdorg.Region[]
+
+---An element module's textobject functions, the same for all of them:
+--- - `select_textobject(kind, ai_type)` for `x` and `o` mappings: selects the region under the
+---   cursor; a count, or repeating it in visual mode, the ones around. False when there's none.
+--- - `mini_ai_spec(kind)`: the same as a mini.ai spec.
+---@param get_regions mdorg.GetRegions nested, innermost first
+---@param get_others? mdorg.GetRegions for mini.ai's next/last variants
+---@return fun(kind: string, ai_type: mdorg.TextobjectType): boolean select_textobject
+---@return fun(kind: string): function mini_ai_spec
+function M.textobject_functions(get_regions, get_others)
+	return function(kind, ai_type)
+		return M.select(get_regions(kind, ai_type))
+	end, function(kind)
+		return M.mini_ai_spec(function(ai_type)
+			return get_regions(kind, ai_type)
+		end, get_others and function(ai_type)
+			return get_others(kind, ai_type)
+		end)
 	end
 end
 

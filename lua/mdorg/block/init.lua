@@ -52,7 +52,7 @@ local function heading_text(node, first, last)
 	if not content then
 		local line = vim.fn.getline(first)
 		-- `#` alone has no place for the text yet
-		return line:match("%s$") and { from = { line = first, col = #line + 1 }, vis_mode = "v" } or nil
+		return line:match("%s$") and Region.charwise(first, #line + 1, first, #line) or nil
 	end
 	local start_row, start_col, end_row, end_col = content:range()
 	if node:type() == "setext_heading" then
@@ -62,11 +62,7 @@ local function heading_text(node, first, last)
 		local text = vim.fn.getline(first):sub(start_col + 1, end_col):gsub("%s+#+%s*$", ""):gsub("%s+$", "")
 		end_col = start_col + #text
 	end
-	return {
-		from = { line = start_row + 1, col = start_col + 1 },
-		to = { line = end_row + 1, col = end_col },
-		vis_mode = "v",
-	}
+	return Region.charwise(start_row + 1, start_col + 1, end_row + 1, end_col)
 end
 
 ---@param node TSNode
@@ -103,31 +99,11 @@ function M.regions(_, ai_type)
 
 	local _, start_col = node:start()
 	if type == "paragraph" and vim.fn.getline(first):sub(1, start_col):match("[^%s>]") then
-		return {
-			{
-				from = { line = first, col = start_col + 1 },
-				to = { line = last, col = #vim.fn.getline(last) },
-				vis_mode = "v",
-			},
-		}
+		return { Region.charwise(first, start_col + 1, last, #vim.fn.getline(last)) }
 	end
 	return { Region.linewise(first, ai_type == "a" and Region.with_blank_below(last) or last) }
 end
 
----Visually select the block under the cursor, for `x` and `o` mappings
----@param kind "block"
----@param ai_type mdorg.TextobjectType
----@return boolean # false when there's none
-function M.select_textobject(kind, ai_type)
-	return Region.select(M.regions(kind, ai_type))
-end
-
----Same textobject as a mini.ai spec
----@param kind "block"
-function M.mini_ai_spec(kind)
-	return Region.mini_ai_spec(function(ai_type)
-		return M.regions(kind, ai_type)
-	end)
-end
+M.select_textobject, M.mini_ai_spec = Region.textobject_functions(M.regions)
 
 return M

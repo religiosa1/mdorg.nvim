@@ -19,19 +19,28 @@ local sources = {
 	R = { { "subtree", "subtree" } },
 }
 
+---@param method "regions" | "other_regions"
+---@param id mdorg.TextobjectId
+---@param ai_type mdorg.TextobjectType
+---@return mdorg.Region[]
+local function collect(method, id, ai_type)
+	local regions = {}
+	for _, source in ipairs(sources[id]) do
+		local module, kind = source[1], source[2]
+		local get_regions = Config.uses(module) and require("mdorg." .. module)[method]
+		if get_regions then
+			vim.list_extend(regions, get_regions(kind, ai_type))
+		end
+	end
+	return regions
+end
+
 ---Regions of a textobject around the cursor from all modules, innermost first
 ---@param id mdorg.TextobjectId
 ---@param ai_type mdorg.TextobjectType
 ---@return mdorg.Region[]
 function M.regions(id, ai_type)
-	local regions = {}
-	for _, source in ipairs(sources[id]) do
-		local module, kind = source[1], source[2]
-		if Config.uses(module) then
-			vim.list_extend(regions, require("mdorg." .. module).regions(kind, ai_type))
-		end
-	end
-	return Region.sort_nested(regions)
+	return Region.sort_nested(collect("regions", id, ai_type))
 end
 
 ---Visually select a textobject, for `x` and `o` mappings
@@ -49,9 +58,9 @@ end
 function M.mini_ai_spec(id, fallback)
 	local get_spec = Region.mini_ai_spec(function(ai_type)
 		return M.regions(id, ai_type)
-	end, id == "e" and function(ai_type)
-		return Config.uses("table") and require("mdorg.table.textobject").other_cells(ai_type) or {}
-	end or nil)
+	end, function(ai_type)
+		return collect("other_regions", id, ai_type)
+	end)
 	return function(ai_type, mini_id, opts)
 		local spec = get_spec(ai_type, mini_id, opts)
 		if next(spec) then

@@ -1,5 +1,5 @@
 *mdorg-elements.txt*
-                                                          For Neovim >= 0.11.0
+                                                          For Neovim >= 0.13.0
 
 ==============================================================================
 Table of Contents                           *mdorg-elements-table-of-contents*

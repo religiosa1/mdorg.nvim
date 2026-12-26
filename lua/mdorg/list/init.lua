@@ -16,25 +16,18 @@ end
 
 ---@return TSNode? innermost list item owning the cursor line
 local function item_at_cursor()
+	local parser = vim.treesitter.get_parser(0, "markdown", { error = false })
+	if not parser then
+		return nil
+	end
 	local row = vim.fn.line(".") - 1
 	local line = get_line(row):gsub("%s+$", "")
-	local source = 0
 	if line:match("^[%s>]*[-*+]$") or line:match("^[%s>]*%d+[.)]$") then
 		-- right under text an empty item isn't parsed as one: parse a copy with it filled in
 		line = line .. " x"
-		source = vim.api.nvim_buf_get_lines(0, 0, -1, false)
-		source[row + 1] = line
-		source = table.concat(source, "\n") .. "\n"
-	end
-
-	local parser
-	if source == 0 then
-		parser = vim.treesitter.get_parser(0, "markdown", { error = false })
-	elseif vim.treesitter.language.add("markdown") then
-		parser = vim.treesitter.get_string_parser(source, "markdown")
-	end
-	if not parser then
-		return nil
+		local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+		lines[row + 1] = line
+		parser = vim.treesitter.get_string_parser(table.concat(lines, "\n") .. "\n", "markdown")
 	end
 	-- end of the line: its start may still belong to the parent item
 	local col = math.max(#line - 1, 0)
@@ -52,10 +45,37 @@ local function marker_position(item)
 	return row, col + #get_line(row):sub(col + 1):match("^%s*")
 end
 
----@return string? digits nil for bullets
-local function item_digits(item)
+---@class mdorg.ItemLine
+---@field marker string bullet, or number with its delimiter
+---@field digits? string nil for bullets
+---@field delimiter string the marker without the number
+---@field spacing string
+---@field content string checkbox included
+
+--- First line of an item as it is now: edits don't update it
+---@param item TSNode
+---@return mdorg.ItemLine
+local function parse_item(item)
 	local row, col = marker_position(item)
-	return get_line(row):sub(col + 1):match("^(%d+)[.)]")
+	local digits, delimiter, spacing, content = get_line(row):sub(col + 1):match("^(%d*)([-*+.)])(%s*)(.*)$")
+	return {
+		marker = digits .. delimiter,
+		digits = digits ~= "" and digits or nil,
+		delimiter = delimiter,
+		spacing = spacing,
+		content = content,
+	}
+end
+
+---@param item TSNode
+---@return integer first 0-based row
+---@return integer last 0-based row past the item, without its trailing blank lines
+local function item_rows(item)
+	local first, last = item:start(), item:end_()
+	while last - 1 > first and is_blank(get_line(last - 1)) do
+		last = last - 1
+	end
+	return first, last
 end
 
 --- Keeps the zero padding: 01 -> 02
@@ -73,7 +93,7 @@ end
 
 --- "1. 1. 1." lists are numbered by the renderer, leave them so
 local function has_same_numbers(siblings)
-	return siblings[2] ~= nil and item_digits(siblings[1]) == item_digits(siblings[2])
+	return siblings[2] ~= nil and parse_item(siblings[1]).digits == parse_item(siblings[2]).digits
 end
 
 --- Change the indent of rows first..last (exclusive) by editing the whitespace at `col`
@@ -95,7 +115,7 @@ end
 --- Replace the item's marker, keeping its content aligned when the width changes
 local function set_marker(item, marker)
 	local row, col = marker_position(item)
-	local old = get_line(row):sub(col + 1):match("^%d*[-*+.)]")
+	local old = parse_item(item).marker
 	if old ~= marker then
 		vim.api.nvim_buf_set_text(0, row, col, row, col + #old, { marker })
 		shift_rows(row + 1, item:end_(), col, #marker - #old)
@@ -104,17 +124,15 @@ end
 
 --- The item's marker with its number changed by `amount`; bullets stay as they are
 local function next_marker(item, amount)
-	local row, col = marker_position(item)
-	local digits, delimiter = get_line(row):sub(col + 1):match("^(%d*)([-*+.)])")
-	return (digits == "" and "" or add_to_digits(digits, amount)) .. delimiter
+	local line = parse_item(item)
+	return (line.digits and add_to_digits(line.digits, amount) or "") .. line.delimiter
 end
 
 --- Distance from the start of the marker to the item's content
 local function content_offset(item, marker)
-	local row, col = marker_position(item)
-	local spacing, content = get_line(row):sub(col + 1):match("^%d*[-*+.)](%s*)(.*)$")
+	local line = parse_item(item)
 	-- 5+ spaces are one space and an indented code block
-	local width = (content == "" or #spacing > 4) and 1 or #spacing
+	local width = (line.content == "" or #line.spacing > 4) and 1 or #line.spacing
 	return #marker + width
 end
 
@@ -147,10 +165,9 @@ function M.insert_item(direction, count)
 	local siblings, index = siblings_of(item)
 
 	local start_row, start_col = marker_position(item)
-	local digits = item_digits(item)
-	local line = get_line(start_row)
-	local delimiter, spacing, content = line:sub(start_col + 1):match("^%d*([-*+.)])(%s*)(.*)$")
-	local checkbox = (content .. " "):match("^%[[ xX-]%]%s") and "[ ] " or ""
+	local line = parse_item(item)
+	local digits = line.digits
+	local checkbox = (line.content .. " "):match("^%[[ xX-]%]%s") and "[ ] " or ""
 
 	-- loose lists stay loose: repeat the blank line separating the neighbours
 	local separator
@@ -168,8 +185,8 @@ function M.insert_item(direction, count)
 	end
 
 	-- ponytail: "above" in "- - a" lands before the outer item, handle if such lists ever come up
-	local indent = line:sub(1, start_col):gsub("[^>%s]", " ")
-	local suffix = delimiter .. (spacing == "" and " " or spacing) .. checkbox
+	local indent = get_line(start_row):sub(1, start_col):gsub("[^>%s]", " ")
+	local suffix = line.delimiter .. (line.spacing == "" and " " or line.spacing) .. checkbox
 	-- all at once: an empty item right under text isn't parsed as an item, so it can't be a base for the next one
 	local lines = {}
 	for i = 1, count do
@@ -186,10 +203,7 @@ function M.insert_item(direction, count)
 
 	local row = start_row
 	if below then
-		row = item:end_()
-		while row - 1 > start_row and is_blank(get_line(row - 1)) do
-			row = row - 1
-		end
+		_, row = item_rows(item)
 	end
 	vim.api.nvim_buf_set_lines(0, row, row, false, lines)
 	local new_row = below and row + #lines or row + 1
@@ -208,9 +222,10 @@ function M.insert_item_at_cursor(count)
 	end
 	local row, col = marker_position(item)
 	local cursor = vim.api.nvim_win_get_cursor(0)
-	local marker, content = get_line(row):sub(col + 1):match("^(%d*[-*+.)]%s*)(.*)$")
-	local checkbox = content:match("^%[[ xX-]%]%s+") or ""
-	local before_text = content ~= "" and cursor[1] == row + 1 and cursor[2] <= col + #marker + #checkbox
+	local line = parse_item(item)
+	local checkbox = line.content:match("^%[[ xX-]%]%s+") or ""
+	local text_col = col + #line.marker + #line.spacing + #checkbox
+	local before_text = line.content ~= "" and cursor[1] == row + 1 and cursor[2] <= text_col
 	return M.insert_item(before_text and "above" or "below", count)
 end
 
@@ -234,8 +249,8 @@ local function indent(item)
 	end
 
 	local _, parent_col = marker_position(new_parent)
-	local new_col = parent_col + content_offset(new_parent, next_marker(new_parent, 0))
-	local marker = next_marker(item, 0):gsub("^%d+", "1")
+	local new_col = parent_col + content_offset(new_parent, parse_item(new_parent).marker)
+	local marker = parse_item(item).marker:gsub("^%d+", "1")
 	local step = 1
 	local last_block = new_parent:named_child(new_parent:named_child_count() - 1)
 	if last_block and last_block:type() == "list" then
@@ -258,7 +273,7 @@ local function indent(item)
 	end
 	shift_rows(kids_row, item:end_(), col, new_col - kids_col)
 
-	local old_marker = next_marker(item, 0)
+	local old_marker = parse_item(item).marker
 	vim.api.nvim_buf_set_text(0, row, col, row, col + #old_marker, { (" "):rep(new_col - col) .. marker })
 	shift_rows(row + 1, kids_row, col, new_col - col + #marker - #old_marker)
 end
@@ -288,13 +303,13 @@ local function outdent(item)
 	end
 	if not has_same_numbers(siblings) then
 		for i = index + 1, #siblings do
-			set_marker(siblings[i], (next_marker(siblings[i], 0):gsub("^%d+", tostring(i - index))))
+			set_marker(siblings[i], (parse_item(siblings[i]).marker:gsub("^%d+", tostring(i - index))))
 		end
 	end
 	-- the rest of the parent now follows the item, so has to line up with its content
 	shift_rows(item:end_(), parent:end_(), new_col, new_col + content_offset(item, marker) - col)
 
-	local old_marker = next_marker(item, 0)
+	local old_marker = parse_item(item).marker
 	vim.api.nvim_buf_set_text(0, row, new_col, row, col + #old_marker, { marker })
 	shift_rows(row + 1, item:end_(), new_col, new_col - col + #marker - #old_marker)
 end
@@ -328,17 +343,6 @@ local function shares_line(item)
 	return get_line(row):sub(1, col):match("[^%s>]") ~= nil
 end
 
----@param item TSNode
----@return integer first 0-based row
----@return integer last 0-based row past the item, without its trailing blank lines
-local function item_rows(item)
-	local first, last = item:start(), item:end_()
-	while last - 1 > first and is_blank(get_line(last - 1)) do
-		last = last - 1
-	end
-	return first, last
-end
-
 ---Swap the item with its neighbour. Numbers and the blank lines between stay in place.
 ---@param item TSNode
 ---@param direction "up"|"down"
@@ -358,7 +362,7 @@ local function move(item, direction)
 		return "Cannot move an item on its parent's line"
 	end
 
-	local upper_marker, lower_marker = next_marker(upper, 0), next_marker(lower, 0)
+	local upper_marker, lower_marker = parse_item(upper).marker, parse_item(lower).marker
 	set_marker(upper, lower_marker)
 	set_marker(lower, upper_marker)
 
@@ -402,15 +406,10 @@ end
 local function item_text(item)
 	local _, last = item_rows(item)
 	local row, col = marker_position(item)
-	local marker, content = get_line(row):sub(col + 1):match("^(%d*[-*+.)]%s*)(.*)$")
-	local checkbox = (content .. " "):match("^%[[ xX-]%]%s+") or ""
-	local start = math.min(col + #marker + #checkbox, #get_line(row))
-	local is_empty = last == row + 1 and start == #get_line(row)
-	return {
-		from = { line = row + 1, col = start + 1 },
-		to = not is_empty and { line = last, col = math.max(1, #get_line(last - 1)) } or nil,
-		vis_mode = "v",
-	}
+	local line = parse_item(item)
+	local checkbox = (line.content .. " "):match("^%[[ xX-]%]%s+") or ""
+	local start = math.min(col + #line.marker + #line.spacing + #checkbox, #get_line(row))
+	return Region.charwise(row + 1, start + 1, last, #get_line(last - 1))
 end
 
 ---The item under the cursor, the ones it's nested in and the whole list, innermost first.
@@ -442,21 +441,6 @@ function M.regions(_, ai_type)
 	return regions
 end
 
----Visually select an item or list, for `x` and `o` mappings. A count, or repeating it in
----visual mode, selects the enclosing ones.
----@param kind "item"
----@param ai_type mdorg.TextobjectType
----@return boolean # false when not in a list
-function M.select_textobject(kind, ai_type)
-	return Region.select(M.regions(kind, ai_type))
-end
-
----Same textobject as a mini.ai spec
----@param kind "item"
-function M.mini_ai_spec(kind)
-	return Region.mini_ai_spec(function(ai_type)
-		return M.regions(kind, ai_type)
-	end)
-end
+M.select_textobject, M.mini_ai_spec = Region.textobject_functions(M.regions)
 
 return M

@@ -72,7 +72,7 @@ that or whatever else you like.
 
 ## Installation
 
-Requires Neovim 0.11+; the markdown treesitter parsers ship with Neovim.
+Requires Neovim 0.13+; the markdown treesitter parsers ship with Neovim.
 
 With [lazy.nvim](https://github.com/folke/lazy.nvim):
 

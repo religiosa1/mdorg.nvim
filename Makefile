@@ -1,6 +1,5 @@
 .PHONY: test docs hooks
 
-# Keep in sync with .github/workflows/panvimdoc.yml
 PANVIMDOC_VERSION := v6.2.0
 PANVIMDOC_DIR := .panvimdoc/$(PANVIMDOC_VERSION)
 
@@ -9,7 +8,7 @@ test:
 
 # Generate doc/mdorg.txt from README.md and doc/mdorg-*.txt from docs/*.md via
 # panvimdoc.sh (needs pandoc >= 3.0).
-# Clones panvimdoc into $(PANVIMDOC_DIR) on first run; matches the CI workflow's args.
+# Clones panvimdoc into $(PANVIMDOC_DIR) on first run.
 # No date, so that CI can compare the output with the committed file.
 docs: $(PANVIMDOC_DIR)
 	mkdir -p doc
@@ -19,7 +18,7 @@ docs: $(PANVIMDOC_DIR)
 		$(PANVIMDOC_DIR)/panvimdoc.sh \
 			--project-name $$name \
 			--input-file $$file \
-			--vim-version "Neovim >= 0.11.0" \
+			--vim-version "Neovim >= 0.13.0" \
 			--no-date true || exit 1; \
 	done
 

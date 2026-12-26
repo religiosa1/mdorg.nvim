@@ -1,5 +1,5 @@
 *mdorg.txt*
-                                                          For Neovim >= 0.11.0
+                                                          For Neovim >= 0.13.0
 
 ==============================================================================
 Table of Contents                                    *mdorg-table-of-contents*
@@ -100,7 +100,7 @@ Alternatively, you can use mini.keymap
 
 INSTALLATION                                        *mdorg-mdorg-installation*
 
-Requires Neovim 0.11+; the markdown treesitter parsers ship with Neovim.
+Requires Neovim 0.13+; the markdown treesitter parsers ship with Neovim.
 
 With lazy.nvim <https://github.com/folke/lazy.nvim>:
 

@@ -1,6 +1,7 @@
 local EditTable = require("mdorg.table.edit-table")
 local TableParser = require("mdorg.table.parser")
 local Ops = require("mdorg.table.ops")
+local Region = require("mdorg.region")
 
 local M = {}
 
@@ -660,24 +661,15 @@ function M.regions(kind, ai_type)
 	return { require("mdorg.table.textobject")[kind](ai_type) }
 end
 
----Visually select the cell, row or table under the cursor, for `x` and `o` mappings
+---Regions of the kind elsewhere in the table under the cursor; only cells have them
 ---@param kind TextobjectKind
 ---@param ai_type mdorg.TextobjectType
----@return boolean # false when not in a table, or for a cell, on the separator row
-function M.select_textobject(kind, ai_type)
-	return require("mdorg.region").select(M.regions(kind, ai_type))
+---@return mdorg.Region[]
+function M.other_regions(kind, ai_type)
+	return kind == "cell" and require("mdorg.table.textobject").other_cells(ai_type) or {}
 end
 
----Same textobjects as a mini.ai spec:
----`custom_textobjects = { e = require("mdorg.table").mini_ai_spec("cell") }`
----@param kind TextobjectKind
-function M.mini_ai_spec(kind)
-	return require("mdorg.region").mini_ai_spec(function(ai_type)
-		return M.regions(kind, ai_type)
-	end, kind == "cell" and function(ai_type)
-		return require("mdorg.table.textobject").other_cells(ai_type)
-	end or nil)
-end
+M.select_textobject, M.mini_ai_spec = Region.textobject_functions(M.regions, M.other_regions)
 
 ---Whether the table is realigned on leaving insert mode in a buffer:
 ---`vim.b.mdorg_table_auto_align`, else `vim.g.mdorg_table_auto_align`, else

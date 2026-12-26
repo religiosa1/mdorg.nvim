@@ -101,4 +101,20 @@ function M.from_lines(lines)
 	return parse(table.concat(lines, "\n") .. "\n", vim.treesitter.get_string_parser)
 end
 
+---Whether a line of the current buffer belongs to a heading, without collecting all of them
+---@param lnum integer 1-based
+---@return boolean
+function M.is_heading_line(lnum)
+	local parser = vim.treesitter.get_parser(0, "markdown", { error = false })
+	if not parser then
+		return false
+	end
+	local col = math.max(#vim.fn.getline(lnum):gsub("%s+$", "") - 1, 0)
+	local node = parser:parse()[1]:root():named_descendant_for_range(lnum - 1, col, lnum - 1, col)
+	while node and node:type() ~= "atx_heading" and node:type() ~= "setext_heading" do
+		node = node:parent()
+	end
+	return node ~= nil and is_structural(node)
+end
+
 return M

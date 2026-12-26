@@ -88,9 +88,7 @@ end
 ---@param range integer[] 0-based, end exclusive
 ---@return mdorg.Region
 local function to_region(range)
-	local from = { line = range[1] + 1, col = range[2] + 1 }
-	local is_empty = range[1] == range[3] and range[2] >= range[4]
-	return { from = from, to = not is_empty and { line = range[3] + 1, col = range[4] } or nil, vis_mode = "v" }
+	return Region.charwise(range[1] + 1, range[2] + 1, range[3] + 1, range[4])
 end
 
 ---Markup around the cursor, innermost first. "a" takes the delimiters and the spaces after
@@ -122,21 +120,6 @@ function M.regions(_, ai_type)
 	return regions
 end
 
----Visually select the markup under the cursor, for `x` and `o` mappings. A count, or
----repeating it in visual mode, selects the enclosing ones.
----@param kind "markup"
----@param ai_type mdorg.TextobjectType
----@return boolean # false when there's none
-function M.select_textobject(kind, ai_type)
-	return Region.select(M.regions(kind, ai_type))
-end
-
----Same textobject as a mini.ai spec
----@param kind "markup"
-function M.mini_ai_spec(kind)
-	return Region.mini_ai_spec(function(ai_type)
-		return M.regions(kind, ai_type)
-	end)
-end
+M.select_textobject, M.mini_ai_spec = Region.textobject_functions(M.regions)
 
 return M

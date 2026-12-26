@@ -29,26 +29,18 @@ local function row_regions(line, lnum, max_cells, ai_type)
 		local first, last
 		if ai_type == "a" then
 			first, last = start, start + #seg - (has_pipe and 0 or 1)
-		elseif content == "" then
-			first = start + math.min(1, #seg)
 		else
-			first = start + #seg:match("^%s*")
+			-- keep the padding of a blank cell on both sides
+			first = start + (content == "" and math.min(1, #seg) or #seg:match("^%s*"))
 			last = first + #content - 1
 		end
-		regions[#regions + 1] = {
-			from = { line = lnum, col = first },
-			to = last and { line = lnum, col = last },
-			vis_mode = "v",
-		}
+		regions[#regions + 1] = Region.charwise(lnum, first, lnum, last)
 		start = start + #seg + 1
 	end
 	return regions
 end
 
----@return integer? first 1-based
----@return integer? last 1-based, inclusive
----@return string[]? lines
----@return TableModel? model
+---@return { first: integer, last: integer, lines: string[], model: TableModel }? # 1-based, inclusive
 local function table_at_cursor()
 	local first, last = EditTable.table_range_at(vim.fn.line("."))
 	if not first or not last then
@@ -59,39 +51,39 @@ local function table_at_cursor()
 	if not model or not model.has_separator then
 		return nil
 	end
-	return first, last, lines, model
+	return { first = first, last = last, lines = lines, model = model }
 end
 
 ---Cell under the cursor; nil outside a table and on the separator row
 ---@param ai_type mdorg.TextobjectType
 ---@return mdorg.Region?
 function M.cell(ai_type)
-	local first, _, lines, model = table_at_cursor()
-	if not first or not lines or not model then
+	local found = table_at_cursor()
+	if not found then
 		return nil
 	end
 	local lnum, byte_col = unpack(vim.api.nvim_win_get_cursor(0))
-	local line_idx = lnum - first + 1
-	local cur = Model.locate(model, lines, line_idx, byte_col)
+	local line_idx = lnum - found.first + 1
+	local cur = Model.locate(found.model, found.lines, line_idx, byte_col)
 	if cur.row == 0 then
 		return nil
 	end
-	return row_regions(lines[line_idx], lnum, model.header_ncols, ai_type)[cur.col]
+	return row_regions(found.lines[line_idx], lnum, found.model.header_ncols, ai_type)[cur.col]
 end
 
 ---Every cell of the table under the cursor but the cursor's own one
 ---@param ai_type mdorg.TextobjectType
 ---@return mdorg.Region[]
 function M.other_cells(ai_type)
-	local first, _, lines, model = table_at_cursor()
-	if not first or not lines or not model then
+	local found = table_at_cursor()
+	if not found then
 		return {}
 	end
 	local current = M.cell(ai_type)
 	local regions = {}
-	for i, line in ipairs(lines) do
+	for i, line in ipairs(found.lines) do
 		if i ~= 2 then -- the separator
-			for _, region in ipairs(row_regions(line, first + i - 1, model.header_ncols, ai_type)) do
+			for _, region in ipairs(row_regions(line, found.first + i - 1, found.model.header_ncols, ai_type)) do
 				if not current or not vim.deep_equal(region.from, current.from) then
 					regions[#regions + 1] = region
 				end
@@ -115,20 +107,15 @@ function M.row(ai_type)
 	end
 	local line = vim.fn.getline(lnum):gsub("%s+$", "")
 	local pipe = #line:match("^%s*|")
-	return pipe < #line
-			and { from = { line = lnum, col = pipe + 1 }, to = { line = lnum, col = #line }, vis_mode = "v" }
-		or nil
+	return pipe < #line and Region.charwise(lnum, pipe + 1, lnum, #line) or nil
 end
 
 ---Table under the cursor, linewise; around includes the blank lines below it, like `ap`
 ---@param ai_type mdorg.TextobjectType
 ---@return mdorg.Region?
 function M.table(ai_type)
-	local first, last = table_at_cursor()
-	if not first or not last then
-		return nil
-	end
-	return Region.linewise(first, ai_type == "a" and Region.with_blank_below(last) or last)
+	local found = table_at_cursor()
+	return found and Region.linewise(found.first, ai_type == "a" and Region.with_blank_below(found.last) or found.last)
 end
 
 return M

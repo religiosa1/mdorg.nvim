@@ -67,7 +67,12 @@ function M.target_at_cursor()
 	return wiki_target() or inline_target()
 end
 
+-- goto_definition asks again: it may be a picker, so there's no result to hand over
 local function has_definition()
+	-- without a client the request would block for the whole timeout
+	if #vim.lsp.get_clients({ bufnr = 0, method = "textDocument/definition" }) == 0 then
+		return false
+	end
 	local responses = vim.lsp.buf_request_sync(0, "textDocument/definition", function(client)
 		return vim.lsp.util.make_position_params(0, client.offset_encoding)
 	end, 1000)

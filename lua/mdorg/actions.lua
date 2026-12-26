@@ -5,7 +5,7 @@ local Config = require("mdorg.config")
 
 local M = {}
 
----@alias mdorg.Handler { [1]: mdorg.Module, [2]: fun(): boolean? }
+---@alias mdorg.Handler { [1]: mdorg.Module, [2]: fun(module: table): boolean? } gets the module it names
 
 -- insert mode has no count of its own, v:count1 may be stale there
 local function get_count()
@@ -18,8 +18,7 @@ end
 local function table_edit(edit)
 	return {
 		"table",
-		function()
-			local tables = require("mdorg.table")
+		function(tables)
 			return tables.realign_allowed() and edit(tables)
 		end,
 	}
@@ -31,11 +30,20 @@ end
 local function table_nav(method)
 	return {
 		"table",
-		function()
-			local tables = require("mdorg.table")
+		function(tables)
 			return tables[method]({ align = tables.realign_allowed() })
 		end,
 	}
+end
+
+---@param tables table
+---@param direction Direction
+local function move_row_or_column(tables, direction)
+	if direction == "up" or direction == "down" then
+		tables.move_row(direction)
+	else
+		tables.move_column(direction)
+	end
 end
 
 ---Move a table row or column; at the edge of the table there's nothing to fall back to
@@ -47,34 +55,32 @@ local function table_move(direction)
 			return false
 		end
 		for _ = 1, get_count() do
-			if direction == "up" or direction == "down" then
-				tables.move_row(direction)
-			else
-				tables.move_column(direction)
-			end
+			move_row_or_column(tables, direction)
 		end
 	end)
 end
 
+---Call a method with fixed arguments
+---@param module mdorg.Module
 ---@param method string
 ---@return mdorg.Handler
-local function on_heading(method)
+local function call(module, method, ...)
+	local args = { ... }
 	return {
-		"subtree",
-		function()
-			local subtree = require("mdorg.subtree")
-			return subtree.is_heading() and subtree[method]()
+		module,
+		function(loaded)
+			return loaded[method](unpack(args))
 		end,
 	}
 end
 
----@param direction "indent" | "outdent"
+---@param method "move_up" | "move_down"
 ---@return mdorg.Handler
-local function list_level(direction)
+local function heading_move(method)
 	return {
-		"list",
-		function()
-			return require("mdorg.list").change_level(direction)
+		"subtree",
+		function(subtree)
+			return subtree.is_heading() and subtree[method]()
 		end,
 	}
 end
@@ -84,8 +90,8 @@ end
 local function list_move(direction)
 	return {
 		"list",
-		function()
-			return require("mdorg.list").move_item(direction, get_count())
+		function(list)
+			return list.move_item(direction, get_count())
 		end,
 	}
 end
@@ -95,8 +101,8 @@ end
 local function insert_row(position)
 	return {
 		"table",
-		function()
-			return require("mdorg.table").insert_row({ position = position, insert = true, count = get_count() })
+		function(tables)
+			return tables.insert_row({ position = position, insert = true, count = get_count() })
 		end,
 	}
 end
@@ -106,8 +112,8 @@ end
 local function insert_item(direction)
 	return {
 		"list",
-		function()
-			return require("mdorg.list").insert_item(direction, get_count())
+		function(list)
+			return list.insert_item(direction, get_count())
 		end,
 	}
 end
@@ -121,18 +127,18 @@ local function open_row(position)
 end
 
 ---@param label string
----@param action fun(tables: table, direction: Direction)
+---@param action fun(tables: table, direction: Direction, session: table) `session` is a table kept until the mode ends
 ---@return mdorg.Handler
 local function table_mode(label, action)
 	return {
 		"table",
-		function()
-			local tables = require("mdorg.table")
+		function(tables)
 			if not tables.in_table() then
 				return false
 			end
+			local session = {}
 			require("mdorg.hydra").start(label, function(direction)
-				action(tables, direction)
+				action(tables, direction, session)
 			end)
 		end,
 	}
@@ -142,12 +148,7 @@ end
 M.chains = {
 	-- org-open-at-point / doom's RET: follow the link, or type a new value into the cell
 	dwim = {
-		{
-			"link",
-			function()
-				return require("mdorg.link").follow()
-			end,
-		},
+		call("link", "follow"),
 		table_edit(function(tables)
 			return tables.blank_cell({ insert = true })
 		end),
@@ -165,49 +166,26 @@ M.chains = {
 	meta_return = {
 		{
 			"list",
-			function()
-				return require("mdorg.list").insert_item_at_cursor(get_count())
+			function(list)
+				return list.insert_item_at_cursor(get_count())
 			end,
 		},
-		{
-			"subtree",
-			function()
-				return require("mdorg.subtree").insert_heading()
-			end,
-		},
+		call("subtree", "insert_heading"),
 	},
 	-- org's M-arrows
-	move_left = { table_move("left"), on_heading("promote_heading"), list_level("outdent") },
-	move_right = { table_move("right"), on_heading("demote_heading"), list_level("indent") },
-	move_up = { table_move("up"), on_heading("move_up"), list_move("up") },
-	move_down = { table_move("down"), on_heading("move_down"), list_move("down") },
-	promote_heading = { on_heading("promote_heading") },
-	demote_heading = { on_heading("demote_heading") },
+	move_left = { table_move("left"), call("subtree", "promote_heading"), call("list", "change_level", "outdent") },
+	move_right = { table_move("right"), call("subtree", "demote_heading"), call("list", "change_level", "indent") },
+	move_up = { table_move("up"), heading_move("move_up"), list_move("up") },
+	move_down = { table_move("down"), heading_move("move_down"), list_move("down") },
+	promote_heading = { call("subtree", "promote_heading") },
+	demote_heading = { call("subtree", "demote_heading") },
 	-- hjkl modes, see mdorg.hydra
-	table_move_mode = {
-		table_mode("Move row/column", function(tables, direction)
-			if direction == "up" or direction == "down" then
-				tables.move_row(direction)
-			else
-				tables.move_column(direction)
-			end
-		end),
-	},
+	table_move_mode = { table_mode("Move row/column", move_row_or_column) },
 	cell_move_mode = {
-		{
-			"table",
-			function()
-				local tables = require("mdorg.table")
-				if not tables.in_table() then
-					return false
-				end
-				-- carry the cell: the table ends up with just origin and target swapped
-				local carry = {}
-				require("mdorg.hydra").start("Move cell", function(direction)
-					tables.move_cell(direction, carry)
-				end)
-			end,
-		},
+		-- carry the cell: the table ends up with just origin and target swapped
+		table_mode("Move cell", function(tables, direction, carry)
+			tables.move_cell(direction, carry)
+		end),
 	},
 	table_insert_mode = {
 		table_mode("Insert row/column", function(tables, direction)
@@ -221,8 +199,7 @@ M.chains = {
 	subtree_mode = {
 		{
 			"subtree",
-			function()
-				local subtree = require("mdorg.subtree")
+			function(subtree)
 				if not subtree.in_subtree() then
 					return false
 				end
@@ -242,7 +219,7 @@ M.chains = {
 function M.run(name)
 	for _, handler in ipairs(M.chains[name]) do
 		local module, handle = handler[1], handler[2]
-		if Config.uses(module) and handle() ~= false then
+		if Config.uses(module) and handle(require("mdorg." .. module)) ~= false then
 			return true
 		end
 	end
