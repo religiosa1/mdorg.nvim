@@ -1,0 +1,178 @@
+-- Textobject regions: picking one out of nested ones and selecting it. Knows nothing about
+-- markdown; the one thing element modules share.
+local M = {}
+
+---@class mdorg.Position
+---@field line integer 1-based
+---@field col integer 1-based byte column
+
+---mini.ai's region format
+---@class mdorg.Region
+---@field from mdorg.Position
+---@field to? mdorg.Position inclusive; nil for an empty region, right before `from`
+---@field vis_mode "v" | "V"
+
+---@alias mdorg.TextobjectType "a" | "i"
+
+---@param first integer 1-based
+---@param last integer 1-based, inclusive
+---@return mdorg.Region
+function M.linewise(first, last)
+	return {
+		from = { line = first, col = 1 },
+		to = { line = last, col = math.max(1, #vim.fn.getline(last)) },
+		vis_mode = "V",
+	}
+end
+
+---@param lnum integer
+---@return boolean
+local function is_blank(lnum)
+	return vim.fn.getline(lnum):match("^%s*$") ~= nil
+end
+
+---Last line of a block with the blank lines below it, like `ap`
+---@param last integer
+---@return integer
+function M.with_blank_below(last)
+	local line_count = vim.api.nvim_buf_line_count(0)
+	while last < line_count and is_blank(last + 1) do
+		last = last + 1
+	end
+	return last
+end
+
+---Last line of a block without its trailing blank lines
+---@param first integer
+---@param last integer
+---@return integer
+function M.without_blank_end(first, last)
+	while last > first and is_blank(last) do
+		last = last - 1
+	end
+	return last
+end
+
+---@param a mdorg.Position
+---@param b mdorg.Position
+---@return boolean
+local function is_before(a, b)
+	return a.line < b.line or (a.line == b.line and a.col < b.col)
+end
+
+---Order nested regions innermost first, dropping repeated ones
+---@param regions mdorg.Region[]
+---@return mdorg.Region[]
+function M.sort_nested(regions)
+	table.sort(regions, function(a, b)
+		if a.from.line ~= b.from.line or a.from.col ~= b.from.col then
+			return is_before(b.from, a.from)
+		end
+		return is_before(a.to or a.from, b.to or b.from)
+	end)
+	local unique = {}
+	for _, region in ipairs(regions) do
+		if not vim.deep_equal(region, unique[#unique]) then
+			unique[#unique + 1] = region
+		end
+	end
+	return unique
+end
+
+---@return "v"|"V"|"\22"|nil
+local function visual_mode()
+	local mode = vim.fn.mode()
+	return (mode == "v" or mode == "V" or mode == "\22") and mode or nil
+end
+
+---Current visual selection; nil if there's none, or it's one character: that's a fresh one,
+---as for vim's own textobjects (`vap`)
+---@return mdorg.Region?
+local function selection()
+	local mode = visual_mode()
+	if not mode then
+		return nil
+	end
+	local anchor, cursor = vim.fn.getpos("v"), vim.fn.getpos(".")
+	if mode ~= "V" and anchor[2] == cursor[2] and anchor[3] == cursor[3] then
+		return nil
+	end
+	local from, to = { line = anchor[2], col = anchor[3] }, { line = cursor[2], col = cursor[3] }
+	if is_before(to, from) then
+		from, to = to, from
+	end
+	if mode == "V" then
+		from.col, to.col = 1, math.huge
+	end
+	return { from = from, to = to, vis_mode = mode }
+end
+
+---Region to select: the innermost one, `count - 1` levels out. Repeating it in visual mode
+---goes further out each time; past the outermost region it stays there.
+---@param regions mdorg.Region[] nested, innermost first
+---@param count? integer default 1
+---@return mdorg.Region?
+function M.pick(regions, count)
+	local index = count or 1
+	local selected = selection()
+	while selected and regions[index] do
+		local region = regions[index]
+		local is_covered = not is_before(region.from, selected.from)
+			and not is_before(selected.to, region.to or region.from)
+		if not is_covered then
+			break
+		end
+		index = index + 1
+	end
+	return regions[index] or regions[#regions]
+end
+
+---Visually select a region, for `x` and `o` mappings
+---@param region mdorg.Region
+---@return boolean # false when it's empty and the operator can't act on nothing
+local function select_region(region)
+	local from, to = region.from, region.to
+	if not to then
+		if visual_mode() then
+			to = from
+		elseif vim.v.operator == "c" then
+			-- give the operator a space to change
+			vim.api.nvim_buf_set_text(0, from.line - 1, from.col - 1, from.line - 1, from.col - 1, { " " })
+			to = from
+		else
+			return false
+		end
+	end
+	if visual_mode() then
+		vim.cmd("normal! \27")
+	end
+	vim.api.nvim_win_set_cursor(0, { from.line, from.col - 1 })
+	vim.cmd("normal! " .. region.vis_mode)
+	vim.api.nvim_win_set_cursor(0, { to.line, to.col - 1 })
+	return true
+end
+
+---Pick one of the regions by v:count1 and the current selection, and select it
+---@param regions mdorg.Region[] nested, innermost first
+---@return boolean # false when there's nothing to select
+function M.select(regions)
+	local region = M.pick(regions, vim.v.count1)
+	return region ~= nil and select_region(region)
+end
+
+---Regions as a mini.ai spec. It gets one region, already picked: given a list, mini.ai
+---would skip one that isn't under the cursor itself, like the text of a cell when on its padding.
+---@param get_regions fun(ai_type: mdorg.TextobjectType): mdorg.Region[] nested, innermost first
+---@param get_others? fun(ai_type: mdorg.TextobjectType): mdorg.Region[] for the next/last variants
+---@return fun(ai_type: mdorg.TextobjectType, id: string, opts?: table): mdorg.Region|mdorg.Region[]
+function M.mini_ai_spec(get_regions, get_others)
+	return function(ai_type, _, opts)
+		opts = opts or {}
+		if opts.search_method == "next" or opts.search_method == "prev" then
+			return get_others and get_others(ai_type) or {}
+		end
+		return M.pick(get_regions(ai_type), opts.n_times) or {}
+	end
+end
+
+return M

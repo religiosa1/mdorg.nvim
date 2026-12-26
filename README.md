@@ -7,7 +7,9 @@ links, with keys that act on whatever is under the cursor, as in Emacs' org-mode
 - `<M-l>` demotes a heading, indents a list item, moves a table column right
 - `<CR>` follows a link, or lets you type a new value into a table cell
 - `<C-CR>` adds a table row or a list item, `<M-CR>` an item or a heading
-- `ae`/`ie` is a table cell, `ar`/`ir` the table, `aR`/`iR` the heading's subtree
+- `<M-j>` moves a list item, a table row or a whole subtree down
+- `cie` changes the text of a link, bold text or a table cell, `dar` deletes a list item
+  or a table, `yaR` yanks a heading's subtree
 - anywhere else those keys do what they did before
 
 The module handles only editing/input part of it, no agenda, rendering, etc.
@@ -21,12 +23,14 @@ but don't require them.
 Each module can work as a standalone thing, if you don't want to go with the
 full experience, you can pick and choose only tthe functionality you require:
 
-| Module          | What for                                                 | Docs                               |
-| --------------- | -------------------------------------------------------- | ---------------------------------- |
-| `mdorg.table`   | Tables: align, navigate, rows and columns, sort, convert | [table](docs/table.md)             |
-| `mdorg.subtree` | Headings: promote, demote, move, refile                  | [subtree](docs/subtree.md)         |
-| `mdorg.list`    | List items: insert, change level, renumber               | [list and link](docs/list-link.md) |
-| `mdorg.link`    | Follow the link under the cursor                         | [list and link](docs/list-link.md) |
+| Module          | What for                                                 | Docs                         |
+| --------------- | -------------------------------------------------------- | ---------------------------- |
+| `mdorg.table`   | Tables: align, navigate, rows and columns, sort, convert | [table](docs/table.md)       |
+| `mdorg.subtree` | Headings: promote, demote, move, refile                  | [subtree](docs/subtree.md)   |
+| `mdorg.list`    | List items: insert, move, change level, renumber         | [elements](docs/elements.md) |
+| `mdorg.link`    | Follow the link under the cursor                         | [elements](docs/elements.md) |
+| `mdorg.inline`  | Textobjects for links, code, bold, italic                | [elements](docs/elements.md) |
+| `mdorg.block`   | Textobjects for paragraphs, headings, code blocks        | [elements](docs/elements.md) |
 
 ```lua
 -- just the tables, not using anything else:
@@ -41,7 +45,8 @@ On top of them is the org layer, which `require("mdorg").setup()` configures:
 - `mdorg.keys`: the key preset
 - `mdorg.multikey`: several handlers on one key, usable for your own mappings
 
-Modules don't depend on the org layer or on each other.
+Modules don't depend on the org layer or on each other, only on `mdorg.region`, the
+textobject geometry they share.
 
 ### What actions return
 
@@ -108,19 +113,19 @@ The preset is buffer-local, in the filetypes above. A key with nothing to act on
 back to its other mapping (buffer-local or global), or to its native action. Keys of
 modules not used in a filetype aren't mapped.
 
-| Mode    | Key                             | Action                              | On                                            |
-| ------- | ------------------------------- | ----------------------------------- | --------------------------------------------- |
-| n       | `<CR>`                          | `dwim`                              | Link: follow. Table cell: blank it and insert |
-| i       | `<CR>`                          | `next_row`                          | Table                                         |
-| n, i    | `<Tab>`, `<S-Tab>`              | `next_cell`, `prev_cell`            | Table                                         |
-| n       | `o`, `O`                        | `open_below`, `open_above`          | Table: new aligned row                        |
-| n, i    | `<C-CR>`, `<C-S-CR>`            | `insert_below`, `insert_above`      | Table row, list item; takes a count           |
-| n, i    | `<M-CR>`                        | `meta_return`                       | List item, otherwise a new heading            |
-| n, i    | `<M-h>`, `<M-l>`                | `move_left`, `move_right`           | Table column, heading level, item level       |
-| n       | `<M-k>`, `<M-j>`                | `move_up`, `move_down`              | Table row, subtree                            |
-| n       | `<<`, `>>`                      | `promote_heading`, `demote_heading` | Heading                                       |
-| n, x, o | `gj`, `gk`                      |                                     | Next and previous sibling heading             |
-| x, o    | `ae`/`ie`, `ar`/`ir`, `aR`/`iR` |                                     | Table cell, table, subtree                    |
+| Mode    | Key                  | Action                              | On                                            |
+| ------- | -------------------- | ----------------------------------- | --------------------------------------------- |
+| n       | `<CR>`               | `dwim`                              | Link: follow. Table cell: blank it and insert |
+| i       | `<CR>`               | `next_row`                          | Table                                         |
+| n, i    | `<Tab>`, `<S-Tab>`   | `next_cell`, `prev_cell`            | Table                                         |
+| n       | `o`, `O`             | `open_below`, `open_above`          | Table: new aligned row                        |
+| n, i    | `<C-CR>`, `<C-S-CR>` | `insert_below`, `insert_above`      | Table row, list item; takes a count           |
+| n, i    | `<M-CR>`             | `meta_return`                       | List item, otherwise a new heading            |
+| n, i    | `<M-h>`, `<M-l>`     | `move_left`, `move_right`           | Table column, heading level, item level       |
+| n       | `<M-k>`, `<M-j>`     | `move_up`, `move_down`              | Table row, list item, subtree                 |
+| n       | `<<`, `>>`           | `promote_heading`, `demote_heading` | Heading                                       |
+| n, x, o | `gj`, `gk`           |                                     | Next and previous sibling heading             |
+| x, o    | `ae` `aE` `ar` `aR`  |                                     | Textobjects, see below; with `i` too          |
 
 Under `<localleader>s` (subtree) and `<localleader>b` (table) are the rest, as in doom:
 
@@ -157,6 +162,23 @@ require("mdorg").setup {
 }
 ```
 
+### Textobjects
+
+After evil-org:
+
+| Key       | Object          | Is                                                               |
+| --------- | --------------- | ---------------------------------------------------------------- |
+| `ae` `ie` | Object          | Link, image, code, bold, italic, strikethrough; table cell       |
+| `aE` `iE` | Element         | Paragraph, heading line, code block; table row                   |
+| `ar` `ir` | Greater element | Table; list item with its children, then the whole list; subtree |
+| `aR` `iR` | Subtree         | A heading with everything below it                               |
+
+The innermost one under the cursor is selected. A count, or repeating the key in visual
+mode, takes the one around it: from a nested list item `varar` selects its parent item,
+the next `ar` the list, then the subtree. "Inner" is what you'd retype: the text of a
+link, a cell, a heading or a list item (without its marker and checkbox), the lines of a
+code block, the body of a subtree.
+
 ### With your own mappings
 
 Every action is also a function, `require("mdorg.actions").move_right()`, returning
@@ -183,6 +205,7 @@ newest.
 local textobj = require("mdorg.textobj")
 require("mini.ai").setup {
   custom_textobjects = {
+    E = textobj.mini_ai_spec("E"),
     r = textobj.mini_ai_spec("r"),
     R = textobj.mini_ai_spec("R"),
     -- the 2nd argument is what the id means where there's no such object
@@ -191,7 +214,7 @@ require("mini.ai").setup {
 }
 ```
 
-This also gives you `ine`/`ile`, the next and the last cell.
+In a table this also gives you `ine`/`ile`, the next and the last cell.
 
 ### mini.pairs
 

@@ -1,6 +1,8 @@
---- List editing as in doom's org: new sibling items (C-RET, C-S-RET, M-RET) and
---- changing an item's level (M-h, M-l).
+--- List editing as in doom's org: new sibling items (C-RET, C-S-RET, M-RET), changing an
+--- item's level (M-h, M-l) and moving it (M-j, M-k); items and lists as textobjects.
 --- Actions return false when the cursor isn't in a list, so their key can fall back.
+local Region = require("mdorg.region")
+
 local M = {}
 
 local function get_line(row)
@@ -316,6 +318,145 @@ function M.change_level(direction)
 	local col = math.max(#vim.api.nvim_get_current_line() - from_end, 0)
 	vim.api.nvim_win_set_cursor(0, { cursor[1], col })
 	return true
+end
+
+---Whether the item's line starts with the marker of another item (`- - a`)
+---@param item TSNode
+---@return boolean
+local function shares_line(item)
+	local row, col = marker_position(item)
+	return get_line(row):sub(1, col):match("[^%s>]") ~= nil
+end
+
+---@param item TSNode
+---@return integer first 0-based row
+---@return integer last 0-based row past the item, without its trailing blank lines
+local function item_rows(item)
+	local first, last = item:start(), item:end_()
+	while last - 1 > first and is_blank(get_line(last - 1)) do
+		last = last - 1
+	end
+	return first, last
+end
+
+---Swap the item with its neighbour. Numbers and the blank lines between stay in place.
+---@param item TSNode
+---@param direction "up"|"down"
+---@return string? problem
+---@return integer? row new 0-based row of the item
+local function move(item, direction)
+	local siblings, index = siblings_of(item)
+	local neighbour = siblings[direction == "up" and index - 1 or index + 1]
+	if not neighbour then
+		return ("Cannot move this item further %s"):format(direction)
+	end
+	local upper, lower = item, neighbour
+	if direction == "up" then
+		upper, lower = neighbour, item
+	end
+	if shares_line(upper) then
+		return "Cannot move an item on its parent's line"
+	end
+
+	local upper_marker, lower_marker = next_marker(upper, 0), next_marker(lower, 0)
+	set_marker(upper, lower_marker)
+	set_marker(lower, upper_marker)
+
+	local upper_first, upper_last = item_rows(upper)
+	local lower_first, lower_last = item_rows(lower)
+	local lines = vim.api.nvim_buf_get_lines(0, lower_first, lower_last, false)
+	vim.list_extend(lines, vim.api.nvim_buf_get_lines(0, upper_last, lower_first, false))
+	vim.list_extend(lines, vim.api.nvim_buf_get_lines(0, upper_first, upper_last, false))
+	vim.api.nvim_buf_set_lines(0, upper_first, lower_last, false, lines)
+	return nil, direction == "up" and upper_first or lower_last - (upper_last - upper_first)
+end
+
+---Move the current item with its children past the next or previous one (org-move-item-down)
+---@param direction "up"|"down"
+---@param count? integer default 1; stops at the end of the list
+---@return boolean # false when not in a list
+function M.move_item(direction, count)
+	for _ = 1, count or 1 do
+		local item = item_at_cursor()
+		if not item then
+			return false
+		end
+		local cursor = vim.api.nvim_win_get_cursor(0)
+		local from_end = #vim.api.nvim_get_current_line() - cursor[2]
+		local offset = cursor[1] - 1 - item:start()
+		local problem, row = move(item, direction)
+		if problem or not row then
+			vim.notify(problem or "", vim.log.levels.WARN, { title = "mdorg" })
+			return true
+		end
+		-- keep the cursor on the same text; it may have been on a blank line after the item
+		local lnum = math.min(row + offset + 1, vim.api.nvim_buf_line_count(0))
+		vim.api.nvim_win_set_cursor(0, { lnum, math.max(#get_line(lnum - 1) - from_end, 0) })
+	end
+	return true
+end
+
+---Text of an item: without its marker and checkbox, children included
+---@param item TSNode
+---@return mdorg.Region
+local function item_text(item)
+	local _, last = item_rows(item)
+	local row, col = marker_position(item)
+	local marker, content = get_line(row):sub(col + 1):match("^(%d*[-*+.)]%s*)(.*)$")
+	local checkbox = (content .. " "):match("^%[[ xX-]%]%s+") or ""
+	local start = math.min(col + #marker + #checkbox, #get_line(row))
+	local is_empty = last == row + 1 and start == #get_line(row)
+	return {
+		from = { line = row + 1, col = start + 1 },
+		to = not is_empty and { line = last, col = math.max(1, #get_line(last - 1)) } or nil,
+		vis_mode = "v",
+	}
+end
+
+---The item under the cursor, the ones it's nested in and the whole list, innermost first.
+---"a" is lines, with the blank lines up to the next item or below the list; "i" an item's
+---text without its marker and checkbox, or the list's lines.
+---@param _ "item" the only kind there is
+---@param ai_type mdorg.TextobjectType
+---@return mdorg.Region[]
+function M.regions(_, ai_type)
+	local regions = {}
+	local node, list = item_at_cursor(), nil
+	while node do
+		if node:type() == "list" then
+			list = node
+		elseif node:type() == "list_item" and ai_type == "i" then
+			regions[#regions + 1] = item_text(node)
+		elseif node:type() == "list_item" and not shares_line(node) then
+			local first, last = item_rows(node)
+			local siblings, index = siblings_of(node)
+			regions[#regions + 1] =
+				Region.linewise(first + 1, siblings[index + 1] and siblings[index + 1]:start() or last)
+		end
+		node = node:parent()
+	end
+	if list then
+		local first, last = item_rows(list)
+		regions[#regions + 1] = Region.linewise(first + 1, ai_type == "a" and Region.with_blank_below(last) or last)
+	end
+	return regions
+end
+
+---Visually select an item or list, for `x` and `o` mappings. A count, or repeating it in
+---visual mode, selects the enclosing ones.
+---@param kind "item"
+---@param ai_type mdorg.TextobjectType
+---@return boolean # false when not in a list
+function M.select_textobject(kind, ai_type)
+	return Region.select(M.regions(kind, ai_type))
+end
+
+---Same textobject as a mini.ai spec
+---@param kind "item"
+function M.mini_ai_spec(kind)
+	return Region.mini_ai_spec(function(ai_type)
+		return M.regions(kind, ai_type)
+	end)
 end
 
 return M

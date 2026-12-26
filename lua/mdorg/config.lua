@@ -1,6 +1,6 @@
 local M = {}
 
----@alias mdorg.Module "table" | "subtree" | "list" | "link"
+---@alias mdorg.Module "table" | "subtree" | "list" | "link" | "inline" | "block"
 
 ---@class mdorg.Config
 ---@field filetypes? table<string, true|mdorg.Module[]|false> modules used per filetype, true for all of them
@@ -10,7 +10,7 @@ local M = {}
 ---@field link? mdorg.LinkConfig
 
 ---@class mdorg.KeysConfig
----@field textobjects? boolean map ae/ie, ar/ir, aR/iR; false when mini.ai has them
+---@field textobjects? boolean map ae/ie, aE/iE, ar/ir, aR/iR; false when mini.ai has them
 ---@field n? table<string, mdorg.Action|false> lhs -> action, over the preset; false unmaps
 ---@field i? table<string, mdorg.Action|false>
 ---@field x? table<string, mdorg.Action|false>

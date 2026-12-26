@@ -79,6 +79,17 @@ local function list_level(direction)
 	}
 end
 
+---@param direction "up" | "down"
+---@return mdorg.Handler
+local function list_move(direction)
+	return {
+		"list",
+		function()
+			return require("mdorg.list").move_item(direction, get_count())
+		end,
+	}
+end
+
 ---@param position "before" | "after"
 ---@return mdorg.Handler
 local function insert_row(position)
@@ -168,8 +179,8 @@ M.chains = {
 	-- org's M-arrows
 	move_left = { table_move("left"), on_heading("promote_heading"), list_level("outdent") },
 	move_right = { table_move("right"), on_heading("demote_heading"), list_level("indent") },
-	move_up = { table_move("up"), on_heading("move_up") },
-	move_down = { table_move("down"), on_heading("move_down") },
+	move_up = { table_move("up"), on_heading("move_up"), list_move("up") },
+	move_down = { table_move("down"), on_heading("move_down"), list_move("down") },
 	promote_heading = { on_heading("promote_heading") },
 	demote_heading = { on_heading("demote_heading") },
 	-- hjkl modes, see mdorg.hydra

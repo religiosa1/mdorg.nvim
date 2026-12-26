@@ -202,19 +202,19 @@ not in a table, or nothing to do, like moving the last column right), so a key
 can fall back to its usual action. None of them touch registers. Every edit is a
 single undo step and realigns the table, keeping the cursor in its cell.
 
-| Function                           | Org equivalent          | Does                                                             |
-| ---------------------------------- | ----------------------- | ---------------------------------------------------------------- |
-| `align()`                          | `org-table-align`       | Normalize (pad short rows, fix missing pipes) and align          |
-| `next_cell()`                      | `<Tab>`                 | Next cell; past the last one appends a row                       |
-| `prev_cell()`                      | `<S-Tab>`               | Previous cell, skipping the separator                            |
-| `next_row()`                       | `<CR>`                  | Same column, next row; adds a row past the end or below header   |
+| Function                                  | Org equivalent          | Does                                                             |
+| ----------------------------------------- | ----------------------- | ---------------------------------------------------------------- |
+| `align()`                                 | `org-table-align`       | Normalize (pad short rows, fix missing pipes) and align          |
+| `next_cell()`                             | `<Tab>`                 | Next cell; past the last one appends a row                       |
+| `prev_cell()`                             | `<S-Tab>`               | Previous cell, skipping the separator                            |
+| `next_row()`                              | `<CR>`                  | Same column, next row; adds a row past the end or below header   |
 | `insert_row({ position, insert, count })` | `org-table-insert-row`  | Blank row `"before"`/`"after"` (default); `insert` enters insert |
-| `move_row("up" \| "down")`         | `M-up` / `M-down`       | Swap the row with its neighbour                                  |
-| `move_column("left" \| "right")`   | `M-left` / `M-right`    | Swap the column with its neighbour, alignment marker included    |
-| `move_cell("up" \| "down" \| ...)` | `S-arrows`              | Swap the cell with its neighbour, across the separator too       |
-| `blank_cell({ insert })`           | `org-table-blank-field` | Empty the cell or the selected cells; `insert` enters insert     |
-| `sort({ method, reverse })`        | `org-table-sort-lines`  | Sort body rows by the cursor column; the selected rows in visual |
-| `in_table({ headerless })`         |                         | Whether the cursor is in a table; changes nothing                |
+| `move_row("up" \| "down")`                | `M-up` / `M-down`       | Swap the row with its neighbour                                  |
+| `move_column("left" \| "right")`          | `M-left` / `M-right`    | Swap the column with its neighbour, alignment marker included    |
+| `move_cell("up" \| "down" \| ...)`        | `S-arrows`              | Swap the cell with its neighbour, across the separator too       |
+| `blank_cell({ insert })`                  | `org-table-blank-field` | Empty the cell or the selected cells; `insert` enters insert     |
+| `sort({ method, reverse })`               | `org-table-sort-lines`  | Sort body rows by the cursor column; the selected rows in visual |
+| `in_table({ headerless })`                |                         | Whether the cursor is in a table; changes nothing                |
 
 `insert_row` and `paste_column` take `keep_cursor = true` to leave the cursor in
 its cell instead of moving it into the new row or column, e.g. for a mode that
@@ -369,14 +369,15 @@ map_multistep("n", "<CR>", { table_step(function() mt.blank_cell { insert = true
 
 #### Textobjects
 
-`select_textobject(kind, ai_type)` selects the `"cell"` or the `"table"` under the
+`select_textobject(kind, ai_type)` selects the `"cell"`, `"row"` or `"table"` under the
 cursor, following [evil-org](https://github.com/Somelauw/evil-org-mode)'s `ae`/`ie`
 and `ar`/`ir`:
 
-| Kind      | `"a"`                                   | `"i"`           |
-| --------- | --------------------------------------- | --------------- |
-| `"cell"`  | Cell with its padding and right pipe    | Trimmed content |
-| `"table"` | Whole table and the blank lines below   | Whole table     |
+| Kind      | `"a"`                                 | `"i"`                    |
+| --------- | ------------------------------------- | ------------------------ |
+| `"cell"`  | Cell with its padding and right pipe  | Trimmed content          |
+| `"row"`   | Line of the row                       | From the leading pipe on |
+| `"table"` | Whole table and the blank lines below | Whole table              |
 
 It returns false outside a table, and for a cell on the separator row.
 

@@ -1,15 +1,18 @@
--- Each element module has to stay usable alone: no mdorg requires outside its own directory.
+-- Each element module has to stay usable alone: no mdorg requires outside its own directory,
+-- except for the shared textobject geometry.
 describe("element modules", function()
 	local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h") .. "/lua/mdorg/"
 
-	for _, module in ipairs({ "table", "subtree", "list", "link" }) do
+	for _, module in ipairs({ "table", "subtree", "list", "link", "inline", "block" }) do
 		it(module .. " requires nothing else from mdorg", function()
 			local files = vim.fn.globpath(root .. module, "**/*.lua", false, true)
 			assert.is_true(#files > 0)
 			for _, file in ipairs(files) do
 				for required in table.concat(vim.fn.readfile(file), "\n"):gmatch("[\"'](mdorg[%w_.-]*)[\"']%s*%)") do
-					local own = required == "mdorg." .. module or vim.startswith(required, "mdorg." .. module .. ".")
-					assert.is_true(own, file .. " requires " .. required)
+					local allowed = required == "mdorg.region"
+						or required == "mdorg." .. module
+						or vim.startswith(required, "mdorg." .. module .. ".")
+					assert.is_true(allowed, file .. " requires " .. required)
 				end
 			end
 		end)

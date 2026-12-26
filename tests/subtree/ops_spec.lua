@@ -361,11 +361,11 @@ describe("textobject", function()
 		assert.same({ "pre", "# A", "a", "## A1", "a1", "", "## A2", "a2", "# C" }, get_buf())
 	end)
 
-	it("gives mini.ai regions", function()
+	it("lists regions, innermost first", function()
 		set_buf(doc, 5)
 		assert.same({
 			{ from = { line = 4, col = 1 }, to = { line = 6, col = 1 }, vis_mode = "V" },
 			{ from = { line = 2, col = 1 }, to = { line = 8, col = 2 }, vis_mode = "V" },
-		}, MS.mini_ai_spec("subtree")("a"))
+		}, MS.regions("subtree", "a"))
 	end)
 end)

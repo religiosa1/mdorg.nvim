@@ -1,5 +1,5 @@
 -- The org layer: context-dependent actions, textobjects and keys over the element modules
--- (mdorg.table, mdorg.subtree, mdorg.list, mdorg.link). Those don't depend on it, nor on
+-- (mdorg.table, mdorg.subtree, mdorg.list, mdorg.link, mdorg.inline, mdorg.block). Those don't depend on it, nor on
 -- each other: each can be required and set up alone.
 local M = {}
 

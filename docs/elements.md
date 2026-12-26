@@ -1,7 +1,7 @@
-# Lists and links
+# Lists, links, inline markup, blocks
 
-Two small modules of [mdorg](https://github.com/religiosa1/mdorg.nvim), each usable
-alone. Both need the markdown treesitter parsers, which ship with Neovim.
+The smaller modules of [mdorg](https://github.com/religiosa1/mdorg.nvim), each usable
+alone. They need the markdown treesitter parsers, which ship with Neovim.
 
 ## mdorg.list
 
@@ -18,6 +18,13 @@ function returns false when the cursor isn't in a list, so its key can fall back
 - `change_level(direction)`: `"indent"` or `"outdent"` the current item only, as org's
   `M-right` and `M-left`. Indenting makes its children its siblings; an item with
   children can't be outdented without them.
+
+- `move_item(direction, count?)`: move the item with its children `"up"` or `"down"`
+  past its neighbour, as org's `M-up` and `M-down`. Numbers and blank lines between the
+  items stay in place. At the end of the list it says so.
+- `select_textobject("item", ai_type)`, `mini_ai_spec("item")`: the item under the cursor.
+  `"a"` is its lines with children, `"i"` its text without the marker and checkbox. A
+  count, or repeating it, selects the enclosing items, then the whole list.
 
 ```lua
 vim.keymap.set("i", "<C-CR>", function()
@@ -41,3 +48,17 @@ require("mdorg.link").setup {
   goto_definition = function() vim.lsp.buf.definition() end,
 }
 ```
+
+## mdorg.inline
+
+Textobject for links, images, code spans, bold, italic and strikethrough, the innermost
+one under the cursor: `select_textobject("markup", ai_type)`, `mini_ai_spec("markup")`.
+`"a"` takes it with its delimiters and the spaces after it, `"i"` the text inside; for a
+link that's its description. A count, or repeating it, selects the enclosing ones.
+
+## mdorg.block
+
+Textobject for paragraphs, headings, code blocks and other blocks:
+`select_textobject("block", ai_type)`, `mini_ai_spec("block")`. `"a"` takes the blank
+lines below too. `"i"` is the text of a heading, the lines between code fences, or the
+block itself. A paragraph in a list item is taken without the marker.

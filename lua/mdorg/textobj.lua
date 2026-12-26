@@ -1,49 +1,62 @@
 -- evil-org's textobjects:
---   e: object: table cell (org also has links, bold, code etc.)
---   r: greater element: table (org also has list items, up to subtrees)
+--   e: object: link, code, bold, italic etc., table cell
+--   E: element: paragraph, heading, code block, table row
+--   r: greater element: table, list item, list, subtree
 --   R: subtree
--- TODO: E, element: paragraph, table row, code block
+-- They nest: a count, or repeating one in visual mode, selects the enclosing ones.
 local Config = require("mdorg.config")
+local Region = require("mdorg.region")
 
 local M = {}
 
----@type table<string, { [1]: mdorg.Module, [2]: string }[]> id -> modules and the kind to ask them for
+---@alias mdorg.TextobjectId "e" | "E" | "r" | "R"
+
+---@type table<mdorg.TextobjectId, { [1]: mdorg.Module, [2]: string }[]> modules and the kind to ask them for
 local sources = {
-	e = { { "table", "cell" } },
-	r = { { "table", "table" } },
+	e = { { "inline", "markup" }, { "table", "cell" } },
+	E = { { "block", "block" }, { "table", "row" } },
+	r = { { "table", "table" }, { "list", "item" }, { "subtree", "subtree" } },
 	R = { { "subtree", "subtree" } },
 }
 
----Visually select a textobject, for `x` and `o` mappings
----@param id "e" | "r" | "R"
----@param ai_type "a" | "i"
----@return boolean # false when there's none at the cursor
-function M.select(id, ai_type)
+---Regions of a textobject around the cursor from all modules, innermost first
+---@param id mdorg.TextobjectId
+---@param ai_type mdorg.TextobjectType
+---@return mdorg.Region[]
+function M.regions(id, ai_type)
+	local regions = {}
 	for _, source in ipairs(sources[id]) do
 		local module, kind = source[1], source[2]
-		if Config.uses(module) and require("mdorg." .. module).select_textobject(kind, ai_type) then
-			return true
+		if Config.uses(module) then
+			vim.list_extend(regions, require("mdorg." .. module).regions(kind, ai_type))
 		end
 	end
-	return false
+	return Region.sort_nested(regions)
+end
+
+---Visually select a textobject, for `x` and `o` mappings
+---@param id mdorg.TextobjectId
+---@param ai_type mdorg.TextobjectType
+---@return boolean # false when there's none at the cursor
+function M.select(id, ai_type)
+	return Region.select(M.regions(id, ai_type))
 end
 
 ---A textobject as a mini.ai spec: `custom_textobjects = { r = mini_ai_spec("r") }`
----@param id "e" | "r" | "R"
+---@param id mdorg.TextobjectId
 ---@param fallback? any spec to use where there's no such object, e.g. the id's previous meaning
----@return fun(ai_type: "a"|"i", id: string, opts: table): any
+---@return fun(ai_type: mdorg.TextobjectType, id: string, opts: table): any
 function M.mini_ai_spec(id, fallback)
+	local get_spec = Region.mini_ai_spec(function(ai_type)
+		return M.regions(id, ai_type)
+	end, id == "e" and function(ai_type)
+		return Config.uses("table") and require("mdorg.table.textobject").other_cells(ai_type) or {}
+	end or nil)
 	return function(ai_type, mini_id, opts)
-		for _, source in ipairs(sources[id]) do
-			local module, kind = source[1], source[2]
-			if Config.uses(module) then
-				local spec = require("mdorg." .. module).mini_ai_spec(kind)(ai_type, mini_id, opts)
-				if next(spec) then
-					return spec
-				end
-			end
-		end
-		if vim.is_callable(fallback) then
+		local spec = get_spec(ai_type, mini_id, opts)
+		if next(spec) then
+			return spec
+		elseif vim.is_callable(fallback) then
 			return fallback(ai_type, mini_id, opts)
 		end
 		return fallback or {}
@@ -53,7 +66,12 @@ end
 ---Map the textobjects in a buffer
 ---@param buf integer
 function M.map(buf)
-	local descriptions = { e = "table cell", r = "table", R = "subtree" }
+	local descriptions = {
+		e = "link, markup or table cell",
+		E = "paragraph, block or table row",
+		r = "table, list item or subtree",
+		R = "subtree",
+	}
 	for id, description in pairs(descriptions) do
 		local available = vim.iter(sources[id]):any(function(source)
 			return Config.uses(source[1], buf)
