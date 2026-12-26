@@ -48,13 +48,13 @@ function M.uses(module, buf)
 	return has_module(vim.bo[buf or 0].filetype, module)
 end
 
----Whether a module works in any filetype
+---Filetypes a module works in
 ---@param module mdorg.Module
----@return boolean
-function M.uses_anywhere(module)
-	return vim.iter(vim.tbl_keys(M.options.filetypes)):any(function(filetype)
+---@return string[]
+function M.filetypes_with(module)
+	return vim.tbl_filter(function(filetype)
 		return has_module(filetype, module)
-	end)
+	end, vim.tbl_keys(M.options.filetypes))
 end
 
 return M

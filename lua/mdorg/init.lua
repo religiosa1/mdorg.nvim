@@ -8,8 +8,13 @@ function M.setup(opts)
 	local Config = require("mdorg.config")
 	Config.setup(opts)
 	for _, module in ipairs({ "table", "subtree", "link" }) do
-		if Config.uses_anywhere(module) then
-			require("mdorg." .. module).setup(Config.options[module])
+		local filetypes = Config.filetypes_with(module)
+		if #filetypes > 0 then
+			local options = Config.options[module]
+			if module == "table" then
+				options = vim.tbl_extend("keep", options, { filetypes = filetypes })
+			end
+			require("mdorg." .. module).setup(options)
 		end
 	end
 

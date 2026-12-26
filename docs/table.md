@@ -281,7 +281,7 @@ require("mdorg.table").setup {
 The table is realigned on each of these actions, and after `paste_column` and
 `delete_column` (`align.on_edit = false` brings back realigning only the edited
 column). Typing in a cell doesn't realign; `align.on_insert_leave = true` does that
-on leaving insert mode, in markdown buffers.
+on leaving insert mode, in the buffers of `filetypes`.
 
 Like conform's autoformat toggle in LazyVim, it's overridden at runtime by
 `vim.g.mdorg_table_auto_align`, and that by the buffer-local
@@ -446,6 +446,9 @@ All configuration values are optional and provided here only for the reference
 		-- index, omit it for no index) or a function `fun(idx): string`
 		header = "Header%d",
 	},
+	-- where align.on_insert_leave applies; mdorg.setup fills in the filetypes it has
+	-- the table module enabled for
+	filetypes = { "markdown" },
 	-- column added by paste_column without from_reg
 	new_column = {
 		header = "Header", -- same format as new_table.header
@@ -465,7 +468,7 @@ All configuration values are optional and provided here only for the reference
 		-- realign the whole table after paste_column/delete_column;
 		-- false only touches the edited column
 		on_edit = true,
-		-- realign the table under the cursor on InsertLeave, markdown buffers only;
+		-- realign the table under the cursor on InsertLeave, in `filetypes` only;
 		-- vim.g/vim.b.mdorg_table_auto_align override it
 		on_insert_leave = false,
 	},

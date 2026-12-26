@@ -92,7 +92,8 @@ for their key to fall back.
 - `promote_heading()`, `demote_heading()`: change the level of the heading
   under the cursor only, leaving its children as they are. The cursor must be
   on the heading line.
-- `move_up()`, `move_down()`: swap the subtree with its sibling; the cursor goes
+- `move_up(count?)`, `move_down(count?)`: move the subtree past its sibling, `count`
+  (default `v:count1`) times; the cursor goes
   to its heading.
 - `delete({ register? })`: delete the subtree linewise. The register defaults
   to `v:register`; numbered registers shift as with `dd`. `"_"` discards it.

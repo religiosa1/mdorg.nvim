@@ -62,16 +62,30 @@ function M.demote_heading()
 	return M.is_heading() and report(Ops.shift(1, true))
 end
 
----Swaps the subtree with its previous sibling (org-move-subtree-up).
----@return boolean
-function M.move_up()
-	return report(Ops.move("up"))
+---@param direction "up"|"down"
+---@param count? integer
+---@return string? err
+local function move(direction, count)
+	for _ = 1, count or vim.v.count1 do
+		local err = Ops.move(direction)
+		if err then
+			return err
+		end
+	end
 end
 
----Swaps the subtree with its next sibling (org-move-subtree-down).
+---Moves the subtree past its previous siblings (org-move-subtree-up).
+---@param count? integer default v:count1; stops at the first sibling
 ---@return boolean
-function M.move_down()
-	return report(Ops.move("down"))
+function M.move_up(count)
+	return report(move("up", count))
+end
+
+---Moves the subtree past its next siblings (org-move-subtree-down).
+---@param count? integer default v:count1; stops at the last sibling
+---@return boolean
+function M.move_down(count)
+	return report(move("down", count))
 end
 
 ---Goes to the next heading of the same level under the same parent, [count] times

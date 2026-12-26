@@ -80,7 +80,7 @@ local function heading_move(method)
 	return {
 		"subtree",
 		function(subtree)
-			return subtree.is_heading() and subtree[method]()
+			return subtree.is_heading() and subtree[method](get_count())
 		end,
 	}
 end
@@ -206,7 +206,7 @@ M.chains = {
 				local actions =
 					{ left = subtree.promote, right = subtree.demote, up = subtree.move_up, down = subtree.move_down }
 				require("mdorg.hydra").start("Subtree", function(direction)
-					actions[direction]()
+					actions[direction](1)
 				end)
 			end,
 		},

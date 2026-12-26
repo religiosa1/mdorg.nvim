@@ -25,7 +25,7 @@ local M = {}
 
 ---@class AlignConfig
 ---@field on_edit? boolean realign the whole table after column paste/delete; false only touches the edited column
----@field on_insert_leave? boolean realign the table under the cursor on InsertLeave in markdown buffers; overridden by `vim.g`/`vim.b.mdorg_table_auto_align`
+---@field on_insert_leave? boolean realign the table under the cursor on InsertLeave, in `filetypes` only; overridden by `vim.g`/`vim.b.mdorg_table_auto_align`
 
 ---@class MoveRowConfig
 ---@field header? HeaderMoveMode "swap": the header and the first body row trade places; "fixed": the header doesn't move
@@ -38,6 +38,7 @@ local M = {}
 ---@field methods? table<string, SortMethod|false> by name, as `sort({ method = name })` takes it. false removes a built-in
 
 ---@class MarkdownTablePluginConfig
+---@field filetypes? string[] where `align.on_insert_leave` applies; mdorg.setup fills in its own ones
 ---@field new_table? CreateTableConfig
 ---@field new_column? CreateColumnConfig
 ---@field paste? PasteConfig
@@ -49,6 +50,7 @@ local M = {}
 
 ---@type MarkdownTablePluginConfig
 M.defaults = {
+	filetypes = { "markdown" },
 	new_table = {
 		prompt = "Enter table size",
 		default_n_lines = 0,

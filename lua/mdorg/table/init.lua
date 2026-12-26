@@ -698,9 +698,10 @@ function M.setup(opts)
 	require("mdorg.table.config").setup(opts)
 	vim.api.nvim_create_autocmd("InsertLeave", {
 		group = vim.api.nvim_create_augroup("mdorg-table-align", { clear = true }),
-		-- markdown only: a line starting with `|` is a table there, not e.g. a Haskell guard
+		-- not everywhere: a line starting with `|` may be e.g. a Haskell guard
 		callback = function(ev)
-			if vim.bo[ev.buf].filetype == "markdown" and M.auto_align_enabled(ev.buf) then
+			local filetypes = require("mdorg.table.config").options.filetypes
+			if vim.tbl_contains(filetypes, vim.bo[ev.buf].filetype) and M.auto_align_enabled(ev.buf) then
 				M.align()
 			end
 		end,

@@ -170,6 +170,49 @@ describe("key preset", function()
 		assert.is_true(vim.fn.maparg("<M-l>", "i") ~= "" or vim.fn.maparg("<M-l>", "i", false, true).callback ~= nil)
 	end)
 
+	it("an override by module falls back like any other", function()
+		local fell_back = false
+		vim.keymap.set("n", "<M-j>", function()
+			fell_back = true
+		end)
+		open({ "text" }, 1, 0, { keys = { n = { ["<M-j>"] = { "list", "change_level", "indent" } } } })
+		press("<M-j>")
+		assert.is_true(fell_back)
+		assert.same({}, messages)
+	end)
+
+	it("moves headings and items by a count, as far as they go", function()
+		for _, prefix in ipairs({ "# ", "- " }) do
+			local function lines(names)
+				return vim.tbl_map(function(name)
+					return prefix .. name
+				end, vim.split(names, ""))
+			end
+			open(lines("abcd"), 1, 0)
+			press("2<M-j>")
+			assert.same(lines("bcad"), get_buf())
+			press("9<M-k>")
+			assert.same(lines("abcd"), get_buf())
+			assert.same(1, #messages)
+			messages = {}
+		end
+		open({ "# a", "# b", "# c" }, 1, 0)
+		press("2 msj")
+		assert.same({ "# b", "# c", "# a" }, get_buf())
+	end)
+
+	it("aligns on leaving insert mode where tables are enabled", function()
+		local opts = {
+			filetypes = { markdown = { "list" }, text = { "table" } },
+			table = { align = { on_insert_leave = true } },
+		}
+		for filetype, expected in pairs({ markdown = "| xa | b |", text = "| xa  | b   |" }) do
+			open({ "| a | b |", "| - | - |" }, 1, 2, opts, filetype)
+			vim.api.nvim_feedkeys(vim.keycode("ix<Esc>"), "mx", false)
+			assert.same(expected, get_buf()[1])
+		end
+	end)
+
 	it("rejects unknown actions", function()
 		local ok, err = pcall(require("mdorg").setup, { keys = { n = { ["<CR>"] = "dwimm" } } })
 		assert.is_false(ok)

@@ -189,7 +189,7 @@ function M.attach(buf)
 			local action, desc = map.action, map.desc
 			if is_available(action, buf) then
 				-- these have no usual meaning to fall back to
-				if type(action) == "table" or has_leader(lhs) then
+				if has_leader(lhs) then
 					vim.keymap.set(mode, lhs, function()
 						if run(action) == false then
 							vim.notify(desc .. ": nothing to do here", vim.log.levels.WARN, { title = "mdorg" })
