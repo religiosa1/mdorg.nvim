@@ -1,19 +1,21 @@
 name: panvimdoc
-# Checks that the committed vimdoc matches the readme.
+# Checks that the committed vimdoc matches the readme and docs/.
 # To regenerate, use `make docs` (needs pandoc), or `make hooks` to do it on commit.
 on:
   push:
     branches: [master, main]
     paths:
       - README.md
-      - doc/mdorg.txt
+      - docs/**
+      - doc/**
       - Makefile
       - .github/workflows/panvimdoc.yml
   pull_request:
     branches: [master, main]
     paths:
       - README.md
-      - doc/mdorg.txt
+      - docs/**
+      - doc/**
       - Makefile
       - .github/workflows/panvimdoc.yml
   workflow_dispatch:
@@ -24,22 +26,17 @@ permissions:
 jobs:
   docs:
     runs-on: ubuntu-latest
-    name: README.md -> doc/mdorg.txt
     steps:
-      # env.ACT is set by `act`; skip so a local run works on the bind-mounted
-      # tree (no checkout wiping WIP).
       - uses: actions/checkout@v4
-        if: ${{ !env.ACT }}
-      # Keep version and args in sync with the Makefile.
-      - name: panvimdoc
-        uses: kdheepak/panvimdoc@v6.2.0
+      # Ubuntu's own pandoc is older than the 3.0 panvimdoc needs
+      - uses: pandoc/actions/setup@v1
         with:
-          vimdoc: mdorg
-          version: "Neovim >= 0.10.0"
-          nodate: "true"
+          version: 3.11
+      - run: make docs
       - name: Check vimdoc is up to date
         run: |
-          git diff --exit-code -- doc/mdorg.txt || {
+          git add -N doc
+          git diff --exit-code -- doc || {
             echo "::error::vimdoc is stale, run 'make docs' and commit the result"
             exit 1
           }

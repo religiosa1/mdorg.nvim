@@ -489,6 +489,7 @@ end
 ---@field position? "before" | "after" default "after"
 ---@field insert? boolean start insert mode in the new row, for `o`/`O` mappings
 ---@field keep_cursor? boolean stay in the cursor's cell instead of moving into the new row
+---@field count? integer rows to insert, default 1
 
 ---Insert a blank row and put the cursor in its first cell
 ---@param args? InsertRowArgs
@@ -496,7 +497,10 @@ end
 function M.insert_row(args)
 	args = args or {}
 	local acted = on_table_at_cursor(function(model, cur)
-		return Ops.insert_row(model, cur, args.position, args.keep_cursor)
+		for _ = 1, args.count or 1 do
+			cur = Ops.insert_row(model, cur, args.position, args.keep_cursor)
+		end
+		return cur
 	end)
 	if acted and args.insert then
 		vim.cmd.startinsert()
@@ -695,7 +699,15 @@ function M.auto_align_enabled(buf)
 	) == true
 end
 
----MarkdownTable plugin initializer
+---Whether editing a table may realign it: false once auto-align was turned off with
+---`vim.b`/`vim.g.mdorg_table_auto_align`, to keep the text of somebody else's table as it
+---is. Unlike `auto_align_enabled` the `align.on_insert_leave` option doesn't matter.
+---@param buf? integer default current
+---@return boolean
+function M.realign_allowed(buf)
+	return vim.F.if_nil(vim.b[buf or 0].mdorg_table_auto_align, vim.g.mdorg_table_auto_align, true) == true
+end
+
 ---@param opts? MarkdownTablePluginConfig
 function M.setup(opts)
 	require("mdorg.table.config").setup(opts)

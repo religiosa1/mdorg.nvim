@@ -1,0 +1,215 @@
+# mdorg
+
+Org-mode like editing of markdown documents for Neovim: tables, headings, lists and
+links, with keys that act on whatever is under the cursor, as in Emacs' org-mode
+(evil-org and doom's flavour of it).
+
+- `<M-l>` demotes a heading, indents a list item, moves a table column right
+- `<CR>` follows a link, or lets you type a new value into a table cell
+- `<C-CR>` adds a table row or a list item, `<M-CR>` an item or a heading
+- `ae`/`ie` is a table cell, `ar`/`ir` the table, `aR`/`iR` the heading's subtree
+- anywhere else those keys do what they did before
+
+The module handles only editing/input part of it, no agenda, rendering, etc.
+No keys are mapped by default, the preset is opt-in. All actions can be undone.
+
+Plays along nicely with [mini.nvim](https://nvim-mini.org/mini.nvim/) plugins,
+but don't require them.
+
+## Modules
+
+Each module can work as a standalone thing, if you don't want to go with the
+full experience, you can pick and choose only tthe functionality you require:
+
+| Module          | What for                                                 | Docs                               |
+| --------------- | -------------------------------------------------------- | ---------------------------------- |
+| `mdorg.table`   | Tables: align, navigate, rows and columns, sort, convert | [table](docs/table.md)             |
+| `mdorg.subtree` | Headings: promote, demote, move, refile                  | [subtree](docs/subtree.md)         |
+| `mdorg.list`    | List items: insert, change level, renumber               | [list and link](docs/list-link.md) |
+| `mdorg.link`    | Follow the link under the cursor                         | [list and link](docs/list-link.md) |
+
+```lua
+-- just the tables, not using anything else:
+require("mdorg.table").setup {}
+vim.keymap.set("n", "<leader>ta", require("mdorg.table").align)
+```
+
+On top of them is the org layer, which `require("mdorg").setup()` configures:
+
+- `mdorg.actions`: actions that depend on the element under the cursor
+- `mdorg.textobj`: textobjects over all elements
+- `mdorg.keys`: the key preset
+- `mdorg.multikey`: several handlers on one key, usable for your own mappings
+
+Modules don't depend on the org layer or on each other.
+
+### What actions return
+
+Emacs has filter for keymaps, meaning single `<Tab>` key can do multiple things
+at once, based on the cursor underneath it. The plugins sticks to the following
+convention to handle it, if a handler returns:
+
+- `false`: there was nothing for the action at the cursor. It changed nothing and said
+  nothing, the key is free to do something else.
+- anything else: handled. It acted, or told you why it can't.
+
+```lua
+vim.keymap.set("n", "<M-l>", function()
+  if require("mdorg.list").change_level("indent") == false then
+    vim.cmd("normal! >>")
+  end
+end)
+```
+
+For tying this all together, the plugin provides [multikey](<#With your own mappings>) helper.
+Alternatively, you can use [mini.keymap](https://github.com/nvim-mini/mini.keymap) for
+that or whatever else you like.
+
+## Installation
+
+Requires Neovim 0.11+; the markdown treesitter parsers ship with Neovim.
+
+With [lazy.nvim](https://github.com/folke/lazy.nvim):
+
+```lua
+{
+  "religiosa1/mdorg.nvim",
+  ft = { "markdown" },
+  opts = { keys = true },
+}
+```
+
+With `vim.pack`:
+
+```lua
+vim.pack.add { "https://github.com/religiosa1/mdorg.nvim" }
+require("mdorg").setup { keys = true }
+```
+
+## Configuration
+
+Defaults:
+
+```lua
+require("mdorg").setup {
+  filetypes = { markdown = true },
+  -- true maps the preset; a table does too, with changes
+  keys = false,
+  -- options of the modules, see their docs
+  table = {},
+  subtree = {},
+  link = {},
+}
+```
+
+## Keys
+
+The preset is buffer-local, in the filetypes above. A key with nothing to act on falls
+back to its other mapping (buffer-local or global), or to its native action. Keys of
+modules not used in a filetype aren't mapped.
+
+| Mode    | Key                             | Action                              | On                                            |
+| ------- | ------------------------------- | ----------------------------------- | --------------------------------------------- |
+| n       | `<CR>`                          | `dwim`                              | Link: follow. Table cell: blank it and insert |
+| i       | `<CR>`                          | `next_row`                          | Table                                         |
+| n, i    | `<Tab>`, `<S-Tab>`              | `next_cell`, `prev_cell`            | Table                                         |
+| n       | `o`, `O`                        | `open_below`, `open_above`          | Table: new aligned row                        |
+| n, i    | `<C-CR>`, `<C-S-CR>`            | `insert_below`, `insert_above`      | Table row, list item; takes a count           |
+| n, i    | `<M-CR>`                        | `meta_return`                       | List item, otherwise a new heading            |
+| n, i    | `<M-h>`, `<M-l>`                | `move_left`, `move_right`           | Table column, heading level, item level       |
+| n       | `<M-k>`, `<M-j>`                | `move_up`, `move_down`              | Table row, subtree                            |
+| n       | `<<`, `>>`                      | `promote_heading`, `demote_heading` | Heading                                       |
+| n, x, o | `gj`, `gk`                      |                                     | Next and previous sibling heading             |
+| x, o    | `ae`/`ie`, `ar`/`ir`, `aR`/`iR` |                                     | Table cell, table, subtree                    |
+
+Under `<localleader>s` (subtree) and `<localleader>b` (table) are the rest, as in doom:
+
+| Key                     | Does                                                              |
+| ----------------------- | ----------------------------------------------------------------- |
+| `sh` `sl` `sk` `sj`     | Promote, demote, move the subtree up, down                        |
+| `sm`                    | The same with `hjkl` until another key is pressed                 |
+| `sd` `sx`               | Delete the subtree, the same without a register                   |
+| `sr` `sR`               | Refile in the buffer, in the project                              |
+| `ba` `bb`               | Align, blank the cell                                             |
+| `bc` `bj` `bJ`          | Create or convert, convert under the cursor, with a blank header  |
+| `bm` `bM` `bii`         | `hjkl` modes: move row/column, move cell, insert row/column       |
+| `bic` `biC` `bir` `biR` | Insert a column after, before, a row after, before                |
+| `bdc` `bxc` `bp` `bP`   | Cut a column, delete it without a register, paste after, before   |
+| `bsa` `bsn` `bst`       | Sort by the column: alphabetic, numeric, time; uppercase reverses |
+| `by` `bY`               | Yank as TSV, without the header                                   |
+| `bet` `beT` `beb`       | Convert to TSV, without the header, to a box-drawing table        |
+
+Change or remove single keys by mode. An action is a name from the first table, a
+function, or a module's method with its argument:
+
+```lua
+require("mdorg").setup {
+  keys = {
+    n = {
+      ["<M-l>"] = false,
+      ["<M-.>"] = "move_right",
+      ["<localleader>n"] = { "subtree", "next_sibling" },
+      -- returning false falls back, except on leader keys
+      ["<C-Space>"] = function() return my_checkbox_toggle() end,
+    },
+    textobjects = false, -- e.g. for mini.ai to do them
+  },
+}
+```
+
+### With your own mappings
+
+Every action is also a function, `require("mdorg.actions").move_right()`, returning
+false when there was nothing to do.
+
+`mdorg.multikey` shares one key between several handlers, each of which can pass by
+returning false. The last to get it is the mapping the key had, or its native action:
+
+```lua
+require("mdorg.multikey").set("n", "<Tab>", function(ctx)
+  if vim.fn.foldlevel(".") == 0 then
+    return false
+  end
+  vim.cmd("normal! za")
+end, { buffer = true, priority = 10, desc = "Toggle fold" })
+```
+
+Higher priority goes first (default 5), then buffer-local before global, then the
+newest.
+
+### Textobjects in mini.ai
+
+```lua
+local textobj = require("mdorg.textobj")
+require("mini.ai").setup {
+  custom_textobjects = {
+    r = textobj.mini_ai_spec("r"),
+    R = textobj.mini_ai_spec("R"),
+    -- the 2nd argument is what the id means where there's no such object
+    e = textobj.mini_ai_spec("e", { "%f[%w]%w+" }),
+  },
+}
+```
+
+This also gives you `ine`/`ile`, the next and the last cell.
+
+### mini.pairs
+
+mini.pairs doesn't map its `<CR>` when the current buffer already has one, so if it's
+set up after a markdown file was opened (e.g. lazy-loaded), map it yourself:
+
+```lua
+vim.keymap.set("i", "<CR>", "v:lua.MiniPairs.cr()", { expr = true, replace_keycodes = false })
+```
+
+## Development
+
+```sh
+make test  # specs, tests/modules_spec.lua checks that modules stay independent
+make docs  # vimdoc from README.md and docs/, needs pandoc
+make hooks # do that on commit
+```
+
+## License
+
+MIT

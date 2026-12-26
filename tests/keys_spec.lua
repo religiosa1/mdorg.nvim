@@ -1,0 +1,227 @@
+-- The org layer end to end: keys typed in a buffer with the preset mapped
+local messages
+
+local function open(lines, row, col, opts, filetype)
+	require("mdorg").setup(vim.tbl_deep_extend("force", { keys = true }, opts or {}))
+	vim.cmd("enew!")
+	vim.api.nvim_buf_set_lines(0, 0, -1, false, lines)
+	vim.bo.filetype = filetype or "markdown"
+	vim.api.nvim_win_set_cursor(0, { row, col })
+end
+local function get_buf()
+	return vim.api.nvim_buf_get_lines(0, 0, -1, false)
+end
+local function press(keys)
+	vim.api.nvim_feedkeys(vim.keycode(keys), "mx", false)
+end
+
+local tbl = { "| a   | b   |", "| --- | --- |", "| x   | y   |", "| z   | w   |" }
+
+describe("key preset", function()
+	local notify = vim.notify
+	before_each(function()
+		vim.g.maplocalleader = " m"
+		messages = {}
+		vim.notify = function(msg)
+			table.insert(messages, msg)
+		end
+	end)
+	after_each(function()
+		vim.notify = notify
+		vim.g.mdorg_table_auto_align = nil
+		pcall(vim.keymap.del, "n", "<M-j>")
+		vim.cmd("%bwipeout!")
+	end)
+
+	it("maps nothing by default", function()
+		open(tbl, 3, 2, { keys = false })
+		assert.same({}, vim.api.nvim_buf_get_keymap(0, "n"))
+	end)
+
+	it("<CR> changes a table cell, and is native elsewhere", function()
+		open({ "text", "", unpack(tbl) }, 5, 2)
+		press("<CR>new<Esc>")
+		assert.same("| new    | y   |", get_buf()[5])
+		vim.api.nvim_win_set_cursor(0, { 1, 0 })
+		press("<CR>")
+		assert.same(2, vim.fn.line("."))
+	end)
+
+	it("<CR> follows a link in a cell rather than blanking it", function()
+		local opened
+		local ui_open = vim.ui.open
+		vim.ui.open = function(url)
+			opened = url
+		end
+		open({ tbl[1], tbl[2], "| [l](https://e.com) | y |" }, 3, 3)
+		press("<CR>")
+		vim.ui.open = ui_open
+		assert.same("https://e.com", opened)
+		assert.same("| [l](https://e.com) | y |", get_buf()[3])
+	end)
+
+	it("insert <CR> goes to the next row, and splits the table past the last pipe", function()
+		open(tbl, 3, 2)
+		press("i<CR>N<Esc>")
+		assert.same("| Nz   | w   |", get_buf()[4])
+		open(tbl, 3, 2)
+		press("A<CR>N<Esc>")
+		assert.same({ "| x   | y   |", "N", "| z   | w   |" }, { unpack(get_buf(), 3) })
+	end)
+
+	it("<C-CR> inserts table rows or list items, with a count", function()
+		open(tbl, 3, 2)
+		press("2<C-CR><Esc>")
+		assert.same(6, #get_buf())
+		assert.same("| z   | w   |", get_buf()[6])
+		open({ "1. a", "2. b" }, 1, 0)
+		press("2<C-CR><Esc>")
+		assert.same({ "1. a", "2. ", "3. ", "4. b" }, get_buf())
+	end)
+
+	it("<M-CR> inserts a list item, or a heading outside lists", function()
+		open({ "- a" }, 1, 2)
+		press("A<M-CR>b<Esc>")
+		assert.same({ "- a", "- b" }, get_buf())
+		open({ "## A", "text" }, 2, 0)
+		press("<M-CR>B<Esc>")
+		assert.same({ "## A", "text", "## B" }, get_buf())
+	end)
+
+	it("<M-hjkl> act on headings, items, rows and columns", function()
+		open({ "# A", "# B" }, 1, 0)
+		press("<M-l>")
+		assert.same({ "## A", "# B" }, get_buf())
+		open({ "# A", "# B" }, 1, 0)
+		press("<M-j>")
+		assert.same({ "# B", "# A" }, get_buf())
+		open({ "- a", "- b" }, 2, 2)
+		press("<M-l>")
+		assert.same({ "- a", "  - b" }, get_buf())
+		open(tbl, 3, 2)
+		press("<M-l>")
+		assert.same("| y   | x   |", get_buf()[3])
+		press("<M-j>")
+		assert.same("| y   | x   |", get_buf()[4])
+	end)
+
+	it("falls back to a global mapping, also one made after attaching", function()
+		local called = 0
+		open({ "text" }, 1, 0)
+		vim.keymap.set("n", "<M-j>", function()
+			called = called + 1
+		end)
+		press("<M-j>")
+		assert.same(1, called)
+	end)
+
+	it("a refused action doesn't fall back", function()
+		local called = false
+		vim.keymap.set("n", "<M-j>", function()
+			called = true
+		end)
+		open({ "# A" }, 1, 0)
+		press("<M-j>")
+		assert.is_false(called)
+		assert.same({ "Cannot move past superior level or buffer limit" }, messages)
+	end)
+
+	it("leaves tables' text alone with auto-align turned off", function()
+		local ragged = { "| a | b |", "| - | - |", "| x | long |", "| z | w |" }
+		open(ragged, 3, 2)
+		vim.g.mdorg_table_auto_align = false
+		press("<Tab>")
+		assert.same({ 3, 6 }, vim.api.nvim_win_get_cursor(0))
+		press("<CR>")
+		assert.same(4, vim.fn.line("."))
+		press("<M-l>")
+		assert.same(ragged, get_buf())
+	end)
+
+	it("maps leader keys, telling when they have nothing to act on", function()
+		open({ "# A" }, 1, 0)
+		press("<Space>msl")
+		assert.same({ "## A" }, get_buf())
+		press("<Space>mba")
+		press("<Space>mbm")
+		assert.same(2, #messages)
+		assert.same({ "## A" }, get_buf())
+	end)
+
+	it("takes overrides, by mode", function()
+		open({ "- a", "- b" }, 2, 2, {
+			keys = {
+				n = {
+					["<M-l>"] = false,
+					["<M-.>"] = "move_right",
+					["<localleader>sl"] = false,
+					["<localleader>x"] = function()
+						vim.api.nvim_buf_set_lines(0, 0, 1, false, { "custom" })
+					end,
+				},
+			},
+		})
+		press("<M-.>")
+		assert.same({ "- a", "  - b" }, get_buf())
+		press("<Space>mx")
+		assert.same("custom", get_buf()[1])
+		assert.same("", vim.fn.maparg("<M-l>", "n"))
+		assert.same("", vim.fn.maparg(" msl", "n"))
+		assert.is_true(vim.fn.maparg("<M-l>", "i") ~= "" or vim.fn.maparg("<M-l>", "i", false, true).callback ~= nil)
+	end)
+
+	it("rejects unknown actions", function()
+		local ok, err = pcall(require("mdorg").setup, { keys = { n = { ["<CR>"] = "dwimm" } } })
+		assert.is_false(ok)
+		assert.is_true(tostring(err):find("dwimm", 1, true) ~= nil)
+	end)
+
+	it("maps only what a filetype's modules can do", function()
+		open(tbl, 3, 2, { filetypes = { text = { "table" } } }, "text")
+		press("<CR>new<Esc>")
+		assert.same("| new    | y   |", get_buf()[3])
+		assert.same({}, vim.fn.maparg("<M-CR>", "n", false, true))
+		assert.same({}, vim.fn.maparg(" msl", "n", false, true))
+		assert.is_true(vim.fn.maparg(" mba", "n", false, true).callback ~= nil)
+	end)
+
+	it("works after the buffer was deleted and opened again", function()
+		local path = vim.fn.tempname() .. ".md"
+		vim.fn.writefile({ "# A" }, path)
+		require("mdorg").setup({ keys = true })
+		for _ = 1, 2 do
+			vim.cmd.edit(path)
+			vim.bo.filetype = "markdown"
+			press("<M-l>")
+			assert.same({ "## A" }, get_buf())
+			vim.cmd("bdelete!")
+		end
+	end)
+
+	it("maps textobjects, cancelling the operator where there's none", function()
+		open(tbl, 3, 6)
+		press("cienew<Esc>")
+		assert.same("| x   | new   |", get_buf()[3])
+		press("dir")
+		assert.same({ "" }, get_buf())
+		open({ "# A", "text" }, 2, 0)
+		press("cie")
+		assert.same("n", vim.fn.mode())
+		assert.same({ "# A", "text" }, get_buf())
+		press("daR")
+		assert.same({ "" }, get_buf())
+	end)
+end)
+
+describe("textobj.mini_ai_spec", function()
+	it("uses the fallback where there's no such object", function()
+		open({ "text", "", unpack(tbl) }, 1, 0)
+		local word = { "%f[%w]%w+" }
+		local spec = require("mdorg.textobj").mini_ai_spec("e", word)
+		assert.same(word, spec("i", "e", {}))
+		vim.api.nvim_win_set_cursor(0, { 5, 2 })
+		assert.same({ line = 5, col = 3 }, spec("i", "e", {}).from)
+		vim.bo.filetype = "lua"
+		assert.same(word, spec("i", "e", {}))
+	end)
+end)

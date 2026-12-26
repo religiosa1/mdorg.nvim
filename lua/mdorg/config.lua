@@ -1,0 +1,60 @@
+local M = {}
+
+---@alias mdorg.Module "table" | "subtree" | "list" | "link"
+
+---@class mdorg.Config
+---@field filetypes? table<string, true|mdorg.Module[]|false> modules used per filetype, true for all of them
+---@field keys? boolean|mdorg.KeysConfig map the preset in those filetypes, see `mdorg.keys`
+---@field table? MarkdownTablePluginConfig
+---@field subtree? MarkdownSubtreeConfig
+---@field link? mdorg.LinkConfig
+
+---@class mdorg.KeysConfig
+---@field textobjects? boolean map ae/ie, ar/ir, aR/iR; false when mini.ai has them
+---@field n? table<string, mdorg.Action|false> lhs -> action, over the preset; false unmaps
+---@field i? table<string, mdorg.Action|false>
+---@field x? table<string, mdorg.Action|false>
+---@field o? table<string, mdorg.Action|false>
+
+---@type mdorg.Config
+M.defaults = {
+	filetypes = { markdown = true },
+	keys = false,
+	table = {},
+	subtree = {},
+	link = {},
+}
+
+M.options = M.defaults
+
+---@param opts? mdorg.Config
+function M.setup(opts)
+	M.options = vim.tbl_deep_extend("force", {}, M.defaults, opts or {})
+end
+
+---@param filetype string
+---@param module mdorg.Module
+---@return boolean
+local function has_module(filetype, module)
+	local modules = M.options.filetypes[filetype]
+	return modules == true or (type(modules) == "table" and vim.tbl_contains(modules, module))
+end
+
+---Whether a module works in a buffer, by its filetype
+---@param module mdorg.Module
+---@param buf? integer default current
+---@return boolean
+function M.uses(module, buf)
+	return has_module(vim.bo[buf or 0].filetype, module)
+end
+
+---Whether a module works in any filetype
+---@param module mdorg.Module
+---@return boolean
+function M.uses_anywhere(module)
+	return vim.iter(vim.tbl_keys(M.options.filetypes)):any(function(filetype)
+		return has_module(filetype, module)
+	end)
+end
+
+return M

@@ -77,7 +77,7 @@ local function read(lines, format)
 	elseif type(format) == "number" and format >= 1 then
 		return Model.from_rows(Delimited.read_whitespace(lines, format))
 	end
-	error("markdown-table: invalid separator " .. vim.inspect(format))
+	error("mdorg.table: invalid separator " .. vim.inspect(format))
 end
 
 --- @param tbl TableModel cells as raw text

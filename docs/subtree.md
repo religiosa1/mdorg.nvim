@@ -1,6 +1,7 @@
-# Markdown Subtree
+# Headings and subtrees
 
-Neovim plugin for org-mode style subtree editing of markdown headings.
+`mdorg.subtree`, the heading module of [mdorg](https://github.com/religiosa1/mdorg.nvim):
+org-mode style subtree editing. Usable alone.
 
 A subtree is a heading with everything below it, up to the next heading of the
 same or a higher level, trailing blank lines included, as in Emacs' org-mode.
@@ -32,7 +33,7 @@ Behaviour, including the error messages, follows org-mode in `emacs -Q`:
   levels, or to the end of a file at level 1. Like org, it leaves the
   buffers modified, set `refile.write` to write them.
 
-It doesn't bind any keys. All actions can be undone.
+All actions can be undone.
 
 ## How it works?
 
@@ -46,27 +47,22 @@ Setext headings (`Title` underlined with `===` or `---`) are converted to ATX
 and when an edit puts them right below a non-blank line, which they would join
 as a paragraph.
 
-## Installation
+## Setup
 
-Requires Neovim 0.11+; the markdown treesitter parser ships with Neovim.
-
-With [lazy.nvim](https://github.com/folke/lazy.nvim):
+`require("mdorg").setup { subtree = { ... } }` sets it up with the rest of mdorg,
+`require("mdorg.subtree").setup { ... }` alone:
 
 ```lua
 {
-  "religiosa1/markdown-subtree.nvim",
+  "religiosa1/mdorg.nvim",
   ft = { "markdown" },
-  opts = {},
+  config = function()
+    require("mdorg.subtree").setup {}
+  end,
   keys = {
-    { "<localleader>sh", function() require("markdown-subtree").promote() end, ft = "markdown", desc = "Promote subtree" },
-    { "<localleader>sl", function() require("markdown-subtree").demote() end, ft = "markdown", desc = "Demote subtree" },
-    { "<localleader>sk", function() require("markdown-subtree").move_up() end, ft = "markdown", desc = "Move subtree up" },
-    { "<localleader>sj", function() require("markdown-subtree").move_down() end, ft = "markdown", desc = "Move subtree down" },
-    { "<localleader>sd", function() require("markdown-subtree").delete() end, ft = "markdown", desc = "Delete subtree" },
-    { "<localleader>sr", function() require("markdown-subtree").refile() end, ft = "markdown", desc = "Refile subtree" },
-    { "<localleader>sR", function() require("markdown-subtree").refile({ scope = "dir" }) end, ft = "markdown", desc = "Refile subtree to project" },
-    { "ah", function() require("markdown-subtree").select_textobject("a") end, mode = { "x", "o" }, ft = "markdown", desc = "Subtree" },
-    { "ih", function() require("markdown-subtree").select_textobject("i") end, mode = { "x", "o" }, ft = "markdown", desc = "Subtree body" },
+    { "<leader>sh", function() require("mdorg.subtree").promote() end, ft = "markdown", desc = "Promote subtree" },
+    { "<leader>sl", function() require("mdorg.subtree").demote() end, ft = "markdown", desc = "Demote subtree" },
+    { "<leader>sr", function() require("mdorg.subtree").refile() end, ft = "markdown", desc = "Refile subtree" },
   },
 }
 ```
@@ -88,8 +84,9 @@ Defaults:
 
 ## API
 
-All actions return `true` when they acted. Otherwise they report why with
-`vim.notify` and return `false`.
+All actions return `true`, also when they can't act and report why with `vim.notify`.
+`promote_heading()` and `demote_heading()` return `false` off a heading line, silently,
+for their key to fall back.
 
 - `promote()`, `demote()`: change the level of every heading in the subtree.
 - `promote_heading()`, `demote_heading()`: change the level of the heading
@@ -116,18 +113,13 @@ All actions return `true` when they acted. Otherwise they report why with
   heading, and one more separates it from what follows.
 - `in_subtree()`: whether the cursor is on or below a heading.
 - `is_heading()`: whether the cursor is on a heading line.
-- `select_textobject(ai_type)`: for `x`/`o` mappings. `"a"` selects the whole
+- `select_textobject("subtree", ai_type)`: for `x`/`o` mappings. `"a"` selects the whole
   subtree, `"i"` its body without the heading and trailing blank lines. A count,
-  or repeating it in visual mode, selects the enclosing subtrees.
-- `mini_ai_regions(ai_type)`: the same as a
+  or repeating it in visual mode, selects the enclosing subtrees. Returns false when
+  there's nothing to select.
+- `mini_ai_spec("subtree")`: the same as a
   [mini.ai](https://github.com/nvim-mini/mini.ai) custom textobject:
 
   ```lua
-  custom_textobjects = { h = require("markdown-subtree").mini_ai_regions }
+  custom_textobjects = { R = require("mdorg.subtree").mini_ai_spec("subtree") }
   ```
-
-## Tests
-
-```sh
-make test
-```

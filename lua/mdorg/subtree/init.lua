@@ -1,18 +1,20 @@
 -- org-mode style subtree editing for markdown headings.
--- Every action works on the subtree whose heading owns the cursor line, returns true when it
--- acted, and reports why not (with org's messages) otherwise.
+-- Every action works on the subtree whose heading owns the cursor line. When it can't act it
+-- says why (with org's messages) and still returns true: false is only for "not on a heading"
+-- where the action needs one, silently, so that its key can fall back.
 local Ops = require("mdorg.subtree.ops")
 
 local M = {}
 
 local function notify(msg, level)
-	vim.notify(msg, level or vim.log.levels.WARN, { title = "mdorg.subtree" })
+	vim.notify(msg, level or vim.log.levels.WARN, { title = "mdorg" })
 end
 
+---@param err? string
+---@return boolean
 local function report(err)
 	if err then
 		notify(err)
-		return false
 	end
 	return true
 end
@@ -53,15 +55,15 @@ end
 
 ---Decrements the level of the heading under the cursor only, not of its children
 ---(org-do-promote).
----@return boolean
+---@return boolean # false when not on a heading line
 function M.promote_heading()
-	return report(Ops.shift(-1, true))
+	return M.is_heading() and report(Ops.shift(-1, true))
 end
 
 ---Increments the level of the heading under the cursor only (org-do-demote).
----@return boolean
+---@return boolean # false when not on a heading line
 function M.demote_heading()
-	return report(Ops.shift(1, true))
+	return M.is_heading() and report(Ops.shift(1, true))
 end
 
 ---Swaps the subtree with its previous sibling (org-move-subtree-up).
@@ -96,11 +98,11 @@ end
 ---mode on it (org-insert-heading, with org-insert-heading-respect-content as in doom emacs).
 ---@return boolean
 function M.insert_heading()
-	local ok = report(Ops.insert_heading())
-	if ok then
+	local err = Ops.insert_heading()
+	if not err then
 		vim.cmd.startinsert({ bang = true })
 	end
-	return ok
+	return report(err)
 end
 
 ---@class DeleteArgs
@@ -120,15 +122,17 @@ end
 ---Picks a heading with vim.ui.select and moves the subtree under it as its last child, or to
 ---the top level of a file (org-refile).
 ---@param args? RefileArgs
----@return boolean picker opened
+---@return boolean
 function M.refile(args)
 	return report(require("mdorg.subtree.refile").refile((args or {}).scope or "buffer", notify))
 end
 
 ---Visually selects the subtree: "a" the whole of it, "i" its body. A count, or repeating
 ---it in visual mode, selects the enclosing subtrees. For `x` and `o` mappings.
+---@param _ "subtree" the only kind there is, for the same signature as other modules
 ---@param ai_type "a"|"i"
-function M.select_textobject(ai_type)
+---@return boolean # false outside a subtree, or for an empty body
+function M.select_textobject(_, ai_type)
 	local ranges = Ops.ranges(ai_type)
 	local index = vim.v.count1
 	local mode = vim.fn.mode()
@@ -145,7 +149,7 @@ function M.select_textobject(ai_type)
 	end
 	local range = ranges[index] or ranges[#ranges]
 	if not range then
-		return
+		return false
 	end
 	if visual then
 		vim.cmd("normal! \27")
@@ -153,21 +157,24 @@ function M.select_textobject(ai_type)
 	vim.api.nvim_win_set_cursor(0, { range.first, 0 })
 	vim.cmd("normal! V")
 	vim.api.nvim_win_set_cursor(0, { range.last, 0 })
+	return true
 end
 
----Subtree regions for a mini.ai custom textobject, innermost first:
----`custom_textobjects = { h = require("mdorg.subtree").mini_ai_regions }`.
----@param ai_type "a"|"i"
----@return table[]
-function M.mini_ai_regions(ai_type)
-	return vim.tbl_map(function(range)
-		local last_line = vim.fn.getline(range.last)
-		return {
-			from = { line = range.first, col = 1 },
-			to = { line = range.last, col = math.max(1, #last_line) },
-			vis_mode = "V",
-		}
-	end, Ops.ranges(ai_type))
+---Same textobject as a mini.ai spec, enclosing subtrees included:
+---`custom_textobjects = { R = require("mdorg.subtree").mini_ai_spec("subtree") }`
+---@param _ "subtree"
+---@return fun(ai_type: "a"|"i"): table[]
+function M.mini_ai_spec(_)
+	return function(ai_type)
+		return vim.tbl_map(function(range)
+			local last_line = vim.fn.getline(range.last)
+			return {
+				from = { line = range.first, col = 1 },
+				to = { line = range.last, col = math.max(1, #last_line) },
+				vis_mode = "V",
+			}
+		end, Ops.ranges(ai_type))
+	end
 end
 
 return M
