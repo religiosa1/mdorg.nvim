@@ -213,6 +213,23 @@ describe("key preset", function()
 		end
 	end)
 
+	it("adds missing keys when the filetype changes", function()
+		local opts = { filetypes = { markdown = true, text = { "table" } } }
+		open({ "# a", "# b" }, 1, 0, opts, "text")
+		assert.same("", vim.fn.maparg("gj", "n"))
+		vim.bo.filetype = "markdown"
+		press("gj")
+		assert.same(2, vim.fn.line("."))
+		press("<M-k>")
+		assert.same({ "# b", "# a" }, get_buf())
+
+		-- back and forth: nothing is mapped twice, mappings made since are kept
+		vim.keymap.set("n", "gj", "gg", { buffer = 0 })
+		vim.bo.filetype = "text"
+		vim.bo.filetype = "markdown"
+		assert.same("gg", vim.fn.maparg("gj", "n"))
+	end)
+
 	it("rejects unknown actions", function()
 		local ok, err = pcall(require("mdorg").setup, { keys = { n = { ["<CR>"] = "dwimm" } } })
 		assert.is_false(ok)

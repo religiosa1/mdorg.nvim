@@ -84,7 +84,14 @@ local function fallback(mode, lhs, buf)
 	if map then
 		keys, remap = map.rhs and vim.keycode(map.rhs) or "", map.noremap ~= 1
 		if map.expr == 1 then
-			keys = map.callback and map.callback() or vim.api.nvim_eval(map.rhs)
+			if map.callback then
+				keys = map.callback()
+			else
+				keys = vim.api.nvim_eval(map.rhs)
+			end
+			if type(keys) ~= "string" then
+				return -- it did its work itself, like completion plugins' mappings
+			end
 			keys = map.replace_keycodes == 1 and vim.keycode(keys) or keys
 		end
 	end

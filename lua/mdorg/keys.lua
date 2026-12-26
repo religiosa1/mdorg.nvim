@@ -179,15 +179,19 @@ end
 ---Map the keys in a buffer, once
 ---@param buf integer
 function M.attach(buf)
-	if vim.b[buf].mdorg_keys then
+	-- a buffer may change its filetype: add only the keys it doesn't have yet
+	local attached = vim.b[buf].mdorg_keys or { filetypes = {}, keys = {} }
+	local filetype = vim.bo[buf].filetype
+	if attached.filetypes[filetype] then
 		return
 	end
-	vim.b[buf].mdorg_keys = true
+	attached.filetypes[filetype] = true
 
 	for mode, by_lhs in pairs(resolve()) do
 		for lhs, map in pairs(by_lhs) do
 			local action, desc = map.action, map.desc
-			if is_available(action, buf) then
+			if not attached.keys[mode .. lhs] and is_available(action, buf) then
+				attached.keys[mode .. lhs] = true
 				-- these have no usual meaning to fall back to
 				if has_leader(lhs) then
 					vim.keymap.set(mode, lhs, function()
@@ -203,6 +207,8 @@ function M.attach(buf)
 			end
 		end
 	end
+
+	vim.b[buf].mdorg_keys = attached
 
 	local options = Config.options.keys
 	if type(options) ~= "table" or options.textobjects ~= false then
