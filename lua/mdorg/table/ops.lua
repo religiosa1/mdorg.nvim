@@ -1,6 +1,6 @@
 -- Pure table-model transforms. Each takes the model and the cursor cell, mutates the
 -- model and returns where the cursor should go, or nil when there's nothing to do.
-local Model = require("markdown-table.model")
+local Model = require("mdorg.table.model")
 
 local M = {}
 

@@ -1,8 +1,8 @@
-local TableParser = require("markdown-table.parser")
-local Model = require("markdown-table.model")
-local Tsv = require("markdown-table.tsv")
-local Box = require("markdown-table.box")
-local Delimited = require("markdown-table.delimited")
+local TableParser = require("mdorg.table.parser")
+local Model = require("mdorg.table.model")
+local Tsv = require("mdorg.table.tsv")
+local Box = require("mdorg.table.box")
+local Delimited = require("mdorg.table.delimited")
 
 local M = {}
 

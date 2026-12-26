@@ -1,6 +1,6 @@
-local ET = require("markdown-table.edit-table")
-local CreateTable = require("markdown-table.create-table")
-local R = require("markdown-table.registers")
+local ET = require("mdorg.table.edit-table")
+local CreateTable = require("mdorg.table.create-table")
+local R = require("mdorg.table.registers")
 
 local function set_buf(lines)
 	vim.api.nvim_buf_set_lines(0, 0, -1, false, lines)

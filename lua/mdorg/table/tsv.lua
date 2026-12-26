@@ -1,4 +1,4 @@
-local Delimited = require("markdown-table.delimited")
+local Delimited = require("mdorg.table.delimited")
 
 local M = {}
 

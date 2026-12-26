@@ -1,5 +1,5 @@
-local Convert = require("markdown-table.convert")
-local MdTable = require("markdown-table")
+local Convert = require("mdorg.table.convert")
+local MdTable = require("mdorg.table")
 
 local function set_lines(lines, lnum)
 	vim.api.nvim_buf_set_lines(0, 0, -1, false, lines)

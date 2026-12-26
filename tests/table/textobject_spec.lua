@@ -1,4 +1,4 @@
-local MT = require("markdown-table")
+local MT = require("mdorg.table")
 
 local tbl = { "| a | b |", "| --- | --- |", "| foo  | b\\|r |", "|     | y |", "", "", "text" }
 

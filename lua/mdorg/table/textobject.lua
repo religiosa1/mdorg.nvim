@@ -1,8 +1,8 @@
 -- Cell and table textobjects, with evil-org's (`ae`/`ar`) idea of around and inner.
 -- Regions are in mini.ai's format, the native mappings select the same ones.
-local EditTable = require("markdown-table.edit-table")
-local TableParser = require("markdown-table.parser")
-local Model = require("markdown-table.model")
+local EditTable = require("mdorg.table.edit-table")
+local TableParser = require("mdorg.table.parser")
+local Model = require("mdorg.table.model")
 
 local M = {}
 

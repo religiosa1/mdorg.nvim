@@ -1,7 +1,7 @@
 local M = {}
 
 function M.check()
-	vim.health.start("markdown-table")
+	vim.health.start("mdorg.table")
 
 	if vim.fn.has("nvim-0.10.0") == 1 then
 		vim.health.ok("Neovim version is compatible")

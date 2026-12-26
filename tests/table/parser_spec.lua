@@ -1,4 +1,4 @@
-local parser = require("markdown-table.parser")
+local parser = require("mdorg.table.parser")
 
 describe("parser.is_table_row", function()
 	it("accepts a bordered row", function()

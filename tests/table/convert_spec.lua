@@ -1,5 +1,5 @@
-local Convert = require("markdown-table.convert")
-local MdTable = require("markdown-table")
+local Convert = require("mdorg.table.convert")
+local MdTable = require("mdorg.table")
 
 local markdown = {
 	"| Name  | Pipe     |",
@@ -175,7 +175,7 @@ describe("convert_table / yank_converted", function()
 			table.insert(messages, msg)
 		end
 		MdTable.yank_converted({ to_reg = "z" })
-		require("markdown-table").setup({
+		require("mdorg.table").setup({
 			yank = {
 				message = function(info)
 					return info.direction .. " " .. info.count
@@ -183,7 +183,7 @@ describe("convert_table / yank_converted", function()
 			},
 		})
 		MdTable.yank_converted({ to_reg = "z" })
-		require("markdown-table").setup()
+		require("mdorg.table").setup()
 		vim.notify = notify
 		assert.same({ "Yanked 3 markdown table lines", "to_markdown 3" }, messages)
 	end)

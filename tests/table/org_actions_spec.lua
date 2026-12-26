@@ -1,7 +1,7 @@
 -- Buffer-level specs for the org-table-style actions; expectations follow emacs -Q
 -- org-table behaviour, with org's `|---+---|` hlines as markdown separators.
-local MT = require("markdown-table")
-local Config = require("markdown-table.config")
+local MT = require("mdorg.table")
+local Config = require("mdorg.table.config")
 
 local function set_buf(lines, row, col)
 	vim.bo.filetype = "markdown"
@@ -518,17 +518,17 @@ end)
 
 describe("auto align on InsertLeave", function()
 	after_each(function()
-		vim.g.markdown_table_auto_align = nil
-		vim.b.markdown_table_auto_align = nil
+		vim.g.mdorg_table_auto_align = nil
+		vim.b.mdorg_table_auto_align = nil
 		Config.setup()
 	end)
 
 	it("follows the option, then vim.g, then vim.b", function()
 		MT.setup({ align = { on_insert_leave = true } })
 		assert.is_true(MT.auto_align_enabled())
-		vim.g.markdown_table_auto_align = false
+		vim.g.mdorg_table_auto_align = false
 		assert.is_false(MT.auto_align_enabled())
-		vim.b.markdown_table_auto_align = true
+		vim.b.mdorg_table_auto_align = true
 		assert.is_true(MT.auto_align_enabled())
 	end)
 
@@ -537,7 +537,7 @@ describe("auto align on InsertLeave", function()
 		set_buf({ "|a|b|", "|-|-|" }, 1, 1)
 		vim.api.nvim_exec_autocmds("InsertLeave", { buffer = 0 })
 		assert.same({ "|a|b|", "|-|-|" }, get_buf())
-		vim.b.markdown_table_auto_align = true
+		vim.b.mdorg_table_auto_align = true
 		vim.api.nvim_exec_autocmds("InsertLeave", { buffer = 0 })
 		assert.same({ "| a   | b   |", "| --- | --- |" }, get_buf())
 	end)

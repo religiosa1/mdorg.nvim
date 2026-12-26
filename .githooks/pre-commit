@@ -9,4 +9,4 @@ if ! git diff --quiet -- README.md; then
 fi
 # Git exports these to hooks; they would misdirect the panvimdoc clone.
 env -u GIT_DIR -u GIT_INDEX_FILE make docs
-git add doc/markdown-table.txt
+git add doc/mdorg.txt

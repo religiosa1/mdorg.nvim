@@ -7,13 +7,13 @@ PANVIMDOC_DIR := .panvimdoc/$(PANVIMDOC_VERSION)
 test:
 	nvim -l ./tests/busted.lua tests
 
-# Generate doc/markdown-table.txt from README.md via panvimdoc.sh (needs pandoc >= 3.0).
+# Generate doc/mdorg.txt from README.md via panvimdoc.sh (needs pandoc >= 3.0).
 # Clones panvimdoc into $(PANVIMDOC_DIR) on first run; matches the CI workflow's args.
 # No date, so that CI can compare the output with the committed file.
 docs: $(PANVIMDOC_DIR)
 	mkdir -p doc
 	$(PANVIMDOC_DIR)/panvimdoc.sh \
-		--project-name markdown-table \
+		--project-name mdorg \
 		--input-file README.md \
 		--vim-version "Neovim >= 0.10.0" \
 		--no-date true

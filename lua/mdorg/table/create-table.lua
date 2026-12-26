@@ -1,4 +1,4 @@
-local TableParser = require("markdown-table.parser")
+local TableParser = require("mdorg.table.parser")
 
 local M = {}
 

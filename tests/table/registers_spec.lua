@@ -1,4 +1,4 @@
-local registers = require("markdown-table.registers")
+local registers = require("mdorg.table.registers")
 
 describe("registers cols_to_reg / cols_from_reg", function()
 	-- column-major, as delete_column returns

@@ -1,4 +1,4 @@
-local Model = require("markdown-table.model")
+local Model = require("mdorg.table.model")
 
 local function align(lines)
 	return (Model.render(assert(Model.parse(lines))))

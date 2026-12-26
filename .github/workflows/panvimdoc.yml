@@ -6,14 +6,14 @@ on:
     branches: [master, main]
     paths:
       - README.md
-      - doc/markdown-table.txt
+      - doc/mdorg.txt
       - Makefile
       - .github/workflows/panvimdoc.yml
   pull_request:
     branches: [master, main]
     paths:
       - README.md
-      - doc/markdown-table.txt
+      - doc/mdorg.txt
       - Makefile
       - .github/workflows/panvimdoc.yml
   workflow_dispatch:
@@ -24,7 +24,7 @@ permissions:
 jobs:
   docs:
     runs-on: ubuntu-latest
-    name: README.md -> doc/markdown-table.txt
+    name: README.md -> doc/mdorg.txt
     steps:
       # env.ACT is set by `act`; skip so a local run works on the bind-mounted
       # tree (no checkout wiping WIP).
@@ -34,12 +34,12 @@ jobs:
       - name: panvimdoc
         uses: kdheepak/panvimdoc@v6.2.0
         with:
-          vimdoc: markdown-table
+          vimdoc: mdorg
           version: "Neovim >= 0.10.0"
           nodate: "true"
       - name: Check vimdoc is up to date
         run: |
-          git diff --exit-code -- doc/markdown-table.txt || {
+          git diff --exit-code -- doc/mdorg.txt || {
             echo "::error::vimdoc is stale, run 'make docs' and commit the result"
             exit 1
           }

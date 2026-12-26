@@ -1,4 +1,4 @@
-local Sort = require("markdown-table.sort")
+local Sort = require("mdorg.table.sort")
 
 local M = {}
 
@@ -25,7 +25,7 @@ local M = {}
 
 ---@class AlignConfig
 ---@field on_edit? boolean realign the whole table after column paste/delete; false only touches the edited column
----@field on_insert_leave? boolean realign the table under the cursor on InsertLeave in markdown buffers; overridden by `vim.g`/`vim.b.markdown_table_auto_align`
+---@field on_insert_leave? boolean realign the table under the cursor on InsertLeave in markdown buffers; overridden by `vim.g`/`vim.b.mdorg_table_auto_align`
 
 ---@class MoveRowConfig
 ---@field header? HeaderMoveMode "swap": the header and the first body row trade places; "fixed": the header doesn't move

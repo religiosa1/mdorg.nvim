@@ -1,5 +1,5 @@
-local TableParser = require("markdown-table.parser")
-local CreateTable = require("markdown-table.create-table")
+local TableParser = require("mdorg.table.parser")
+local CreateTable = require("mdorg.table.create-table")
 
 local M = {}
 
@@ -316,7 +316,7 @@ end
 --- must not change the model
 --- @return boolean false when there's no table or the transform had nothing to do
 function M.apply(first, last, transform, move_only)
-	local Model = require("markdown-table.model")
+	local Model = require("mdorg.table.model")
 	local lines = vim.api.nvim_buf_get_lines(0, first - 1, last, false)
 	local model = Model.parse(lines)
 	if not model then

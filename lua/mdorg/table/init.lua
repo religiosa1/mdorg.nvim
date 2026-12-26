@@ -1,6 +1,6 @@
-local EditTable = require("markdown-table.edit-table")
-local TableParser = require("markdown-table.parser")
-local Ops = require("markdown-table.ops")
+local EditTable = require("mdorg.table.edit-table")
+local TableParser = require("mdorg.table.parser")
+local Ops = require("mdorg.table.ops")
 
 local M = {}
 
@@ -12,8 +12,8 @@ local function exit_visual()
 end
 
 function M.create_table()
-	local opts = require("markdown-table.config").options
-	local CreateTable = require("markdown-table.create-table")
+	local opts = require("mdorg.table.config").options
+	local CreateTable = require("mdorg.table.create-table")
 	local input_str = vim.fn.input({
 		prompt = opts.new_table.prompt,
 	})
@@ -61,10 +61,10 @@ function M.paste_column(args)
 	end
 	local columns
 	if args.from_reg then
-		local Registers = require("markdown-table.registers")
+		local Registers = require("mdorg.table.registers")
 		columns = Registers.add_missing_separator(
 			Registers.cols_from_reg(args.from_reg),
-			require("markdown-table.config").options.paste.missing_separator
+			require("mdorg.table.config").options.paste.missing_separator
 		)
 	end
 	local line_before = vim.fn.getline(pos[2])
@@ -72,9 +72,9 @@ function M.paste_column(args)
 		table_pos = table_pos,
 		column_idx = column_idx,
 		columns = columns,
-		config = require("markdown-table.config").options.new_column,
+		config = require("mdorg.table.config").options.new_column,
 	})
-	if not require("markdown-table.config").options.align.on_edit then
+	if not require("mdorg.table.config").options.align.on_edit then
 		if args.keep_cursor and cursor_col and not is_paste_after then
 			-- no realign: shift by the bytes inserted before the cursor on its row
 			local shift = #vim.fn.getline(pos[2]) - #line_before
@@ -132,9 +132,9 @@ function M.delete_column(args)
 		to_column_idx = end_column,
 	})
 	if args.to_reg then
-		require("markdown-table.registers").cols_to_reg(deleted, args.to_reg)
+		require("mdorg.table.registers").cols_to_reg(deleted, args.to_reg)
 	end
-	if require("markdown-table.config").options.align.on_edit then
+	if require("mdorg.table.config").options.align.on_edit then
 		local first_deleted = math.min(current_column, end_column or current_column)
 		EditTable.apply(table_pos.line_start, table_pos.line_end, function(_, cur)
 			return cur and { row = cur.row, col = first_deleted, offset = 0 } or true
@@ -192,7 +192,7 @@ local function get_convert_range()
 	if not first then
 		-- checked before the table: treesitter counts pipe-less lines right after a table
 		-- (GFM continuation) as its rows, so TSV pasted there would convert the whole table
-		first, last = block_at_cursor({ require("markdown-table.box").is_box_line, is_tsv })
+		first, last = block_at_cursor({ require("mdorg.table.box").is_box_line, is_tsv })
 	end
 	if first then
 		return first, last
@@ -224,7 +224,7 @@ end
 ---@param args? ConvertOpts
 ---@return string[]
 function M.convert_lines(lines, args)
-	return require("markdown-table.convert").convert(lines, args)
+	return require("mdorg.table.convert").convert(lines, args)
 end
 
 ---Convert the table under the cursor/selection between markdown, TSV and a box table, in place
@@ -235,7 +235,7 @@ function M.convert_table(args)
 		return
 	end
 	args = args or {}
-	local Convert = require("markdown-table.convert")
+	local Convert = require("mdorg.table.convert")
 	if
 		(args.direction == nil or args.direction == "auto")
 		and Convert.resolve_direction(lines) == "to_markdown"
@@ -249,7 +249,7 @@ end
 ---@param opts? ImportOpts
 ---@return ImportOpts
 local function resolve_import_opts(opts)
-	opts = vim.tbl_extend("force", { box = require("markdown-table.config").options.convert.box }, opts or {})
+	opts = vim.tbl_extend("force", { box = require("mdorg.table.config").options.convert.box }, opts or {})
 	if not opts.separator and vim.v.count > 0 then
 		opts.separator = vim.v.count
 	end
@@ -270,7 +270,7 @@ local function import_range(first, last, opts)
 		first = first + 1
 	end
 	local lines = vim.api.nvim_buf_get_lines(0, first - 1, last, false)
-	local Convert = require("markdown-table.convert")
+	local Convert = require("mdorg.table.convert")
 	-- TODO: decide whether an explicit separator (or a count) should skip this check, as it
 	-- forces the format for everything else; now text starting with `|` is refused anyway
 	if Convert.detect_format(lines) == "markdown" then
@@ -295,7 +295,7 @@ end
 ---@return integer? first 1-based
 ---@return integer? last 1-based, inclusive
 local function import_block_range(opts)
-	local Box = require("markdown-table.box")
+	local Box = require("mdorg.table.box")
 	local function is_box(line)
 		return opts.box == true and Box.is_box_line(line)
 	end
@@ -340,14 +340,14 @@ function M.yank_converted(args)
 	if not lines then
 		return
 	end
-	local direction = require("markdown-table.convert").resolve_direction(lines, args.direction)
+	local direction = require("mdorg.table.convert").resolve_direction(lines, args.direction)
 	local converted = M.convert_lines(lines, { direction = direction, skip_header = args.skip_header })
-	require("markdown-table.registers").lines_to_reg(converted, args.to_reg or true)
+	require("mdorg.table.registers").lines_to_reg(converted, args.to_reg or true)
 
 	if args.no_notify then
 		return
 	end
-	local message = require("markdown-table.config").options.yank.message({
+	local message = require("mdorg.table.config").options.yank.message({
 		count = #converted,
 		direction = direction,
 		skip_header = args.skip_header == true,
@@ -403,7 +403,7 @@ local function at_table_exit()
 	if not first or not last then
 		return false
 	end
-	local model = require("markdown-table.model").parse(vim.api.nvim_buf_get_lines(0, first - 1, last, false))
+	local model = require("mdorg.table.model").parse(vim.api.nvim_buf_get_lines(0, first - 1, last, false))
 	if not model or not model.has_separator then
 		return false
 	end
@@ -440,7 +440,7 @@ function M.in_table(args)
 	if args and args.headerless then
 		return true
 	end
-	local model = require("markdown-table.model").parse(vim.api.nvim_buf_get_lines(0, first - 1, last, false))
+	local model = require("mdorg.table.model").parse(vim.api.nvim_buf_get_lines(0, first - 1, last, false))
 	if not model or not model.has_separator then
 		return false
 	end
@@ -509,7 +509,7 @@ end
 ---@param direction "up" | "down"
 ---@return boolean
 function M.move_row(direction)
-	local header_mode = require("markdown-table.config").options.move_row.header
+	local header_mode = require("mdorg.table.config").options.move_row.header
 	return on_table_at_cursor(function(model, cur)
 		return Ops.move_row(model, cur, direction, header_mode)
 	end)
@@ -533,7 +533,7 @@ function M.cursor_cell()
 		return nil
 	end
 	local lines = vim.api.nvim_buf_get_lines(0, first - 1, last, false)
-	local Model = require("markdown-table.model")
+	local Model = require("mdorg.table.model")
 	local model = Model.parse(lines)
 	if not model or not model.has_separator then
 		return nil
@@ -615,7 +615,7 @@ function M.sort(args)
 	args = args or {}
 	local cursors = EditTable.get_start_stop_cursors_pos()
 	exit_visual()
-	local methods = require("markdown-table.config").options.sort.methods --[[@as table<string, SortMethod|false>]]
+	local methods = require("mdorg.table.config").options.sort.methods --[[@as table<string, SortMethod|false>]]
 	local name, reverse = args.method, args.reverse
 	-- check before prompting, so a key mapped with a fallback doesn't eat a keypress
 	if not M.in_table() then
@@ -653,7 +653,7 @@ end
 ---@param ai_type TextobjectType
 ---@return boolean # false when not in a table, or for a cell, on the separator row
 function M.select_textobject(kind, ai_type)
-	local Textobject = require("markdown-table.textobject")
+	local Textobject = require("mdorg.table.textobject")
 	local region = Textobject[kind](ai_type)
 	if not region then
 		return false
@@ -663,12 +663,12 @@ function M.select_textobject(kind, ai_type)
 end
 
 ---Same textobjects as a mini.ai spec:
----`custom_textobjects = { e = require("markdown-table").mini_ai_spec("cell") }`
+---`custom_textobjects = { e = require("mdorg.table").mini_ai_spec("cell") }`
 ---@param kind TextobjectKind
 ---@return fun(ai_type: TextobjectType, id: string, opts: table): table
 function M.mini_ai_spec(kind)
 	return function(ai_type, _, opts)
-		local Textobject = require("markdown-table.textobject")
+		local Textobject = require("mdorg.table.textobject")
 		local method = opts and opts.search_method
 		if kind == "cell" and (method == "next" or method == "prev") then
 			return Textobject.other_cells(ai_type)
@@ -683,24 +683,24 @@ function M.mini_ai_spec(kind)
 end
 
 ---Whether the table is realigned on leaving insert mode in a buffer:
----`vim.b.markdown_table_auto_align`, else `vim.g.markdown_table_auto_align`, else
+---`vim.b.mdorg_table_auto_align`, else `vim.g.mdorg_table_auto_align`, else
 ---the `align.on_insert_leave` option
 ---@param buf? integer default current
 ---@return boolean
 function M.auto_align_enabled(buf)
 	return vim.F.if_nil(
-		vim.b[buf or 0].markdown_table_auto_align,
-		vim.g.markdown_table_auto_align,
-		require("markdown-table.config").options.align.on_insert_leave
+		vim.b[buf or 0].mdorg_table_auto_align,
+		vim.g.mdorg_table_auto_align,
+		require("mdorg.table.config").options.align.on_insert_leave
 	) == true
 end
 
 ---MarkdownTable plugin initializer
 ---@param opts? MarkdownTablePluginConfig
 function M.setup(opts)
-	require("markdown-table.config").setup(opts)
+	require("mdorg.table.config").setup(opts)
 	vim.api.nvim_create_autocmd("InsertLeave", {
-		group = vim.api.nvim_create_augroup("markdown-table-align", { clear = true }),
+		group = vim.api.nvim_create_augroup("mdorg-table-align", { clear = true }),
 		-- markdown only: a line starting with `|` is a table there, not e.g. a Haskell guard
 		callback = function(ev)
 			if vim.bo[ev.buf].filetype == "markdown" and M.auto_align_enabled(ev.buf) then
