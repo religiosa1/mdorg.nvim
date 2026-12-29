@@ -5,11 +5,13 @@ links, with keys that act on whatever is under the cursor, as in Emacs' org-mode
 (evil-org and doom's flavour of it).
 
 - `<M-l>` demotes a heading, indents a list item, moves a table column right
-- `<CR>` follows a link, toggles a checkbox, or lets you type a new value into a table cell
+- `<CR>` follows a link or a footnote, toggles a checkbox, or lets you type a new value into a table cell
 - `<C-CR>` adds a table row or a list item, `<M-CR>` an item or a heading
 - checkboxes of parent items and `[1/3]` or `[33%]` counters follow the ones below them,
   toggling a parent toggles those too
 - `<M-j>` moves a list item, a table row or a whole subtree down
+- `\-`, `\i`, `\h` turn lines into list items or headings and back, `\f` adds a footnote,
+  with `\` as `<localleader>`
 - `cie` changes the text of a link, bold text or a table cell, `dar` deletes a list item
   or a table, `yaR` yanks a heading's subtree
 - anywhere else those keys do what they did before
@@ -28,11 +30,11 @@ full experience, you can pick and choose only tthe functionality you require:
 | Module          | What for                                                 | Docs                         |
 | --------------- | -------------------------------------------------------- | ---------------------------- |
 | `mdorg.table`   | Tables: align, navigate, rows and columns, sort, convert | [table](docs/table.md)       |
-| `mdorg.subtree` | Headings: promote, demote, move, refile                  | [subtree](docs/subtree.md)   |
-| `mdorg.list`    | List items: insert, move, change level, checkboxes       | [elements](docs/elements.md) |
-| `mdorg.link`    | Follow the link under the cursor                         | [elements](docs/elements.md) |
+| `mdorg.subtree` | Headings: promote, demote, move, refile, toggle          | [subtree](docs/subtree.md)   |
+| `mdorg.list`    | List items: insert, move, change level, toggle, checkboxes | [elements](docs/elements.md) |
+| `mdorg.link`    | Follow links and footnotes, go to the next link, add footnotes | [elements](docs/elements.md) |
 | `mdorg.inline`  | Textobjects for links, code, bold, italic                | [elements](docs/elements.md) |
-| `mdorg.block`   | Textobjects for paragraphs, headings, code blocks        | [elements](docs/elements.md) |
+| `mdorg.block`   | Textobjects for paragraphs, headings, code blocks; wrap in a code block | [elements](docs/elements.md) |
 
 ```lua
 -- just the tables, not using anything else:
@@ -118,20 +120,21 @@ modules not used in a filetype aren't mapped.
 
 | Mode    | Key                  | Action                              | On                                            |
 | ------- | -------------------- | ----------------------------------- | --------------------------------------------- |
-| n       | `<CR>`               | `dwim`                              | Link: follow. Table cell: blank it and insert. Checkbox item: toggle. `[/]`, `[%]`: update |
+| n       | `<CR>`               | `dwim`                              | Link, footnote: follow. Table cell: blank it and insert. Checkbox item: toggle. `[/]`, `[%]`: update |
 | i       | `<CR>`               | `next_row`                          | Table                                         |
 | n, i    | `<Tab>`, `<S-Tab>`   | `next_cell`, `prev_cell`            | Table                                         |
-| n       | `o`, `O`             | `open_below`, `open_above`          | Table: new aligned row                        |
+| n       | `o`, `O`             | `open_below`, `open_above`          | Table: new aligned row; `O` on the header is native |
 | n, i    | `<C-CR>`, `<C-S-CR>` | `insert_below`, `insert_above`      | Table row, list item; takes a count           |
 | n, i    | `<M-CR>`             | `meta_return`                       | List item, otherwise a new heading            |
 | n, i    | `<M-h>`, `<M-l>`     | `move_left`, `move_right`           | Table column, heading level, item level       |
 | n       | `<M-k>`, `<M-j>`     | `move_up`, `move_down`              | Table row, list item, subtree                 |
 | n       | `<<`, `>>`           | `promote_heading`, `demote_heading` | Heading                                       |
 | n, x, o | `gj`, `gk`           |                                     | Next and previous sibling heading             |
+| n, x, o | `]l`, `[l`           |                                     | Next and previous link; takes a count         |
 | x, o    | `ae` `aE` `ar` `aR`  |                                     | Textobjects, see below; with `i` too          |
 
-The rest are under `<localleader>`, as in doom: `s` for subtrees, `b` for tables, and
-checkboxes right under it:
+The rest are under `<localleader>`, as in doom: `s` for subtrees, `b` for tables, the
+others right under it:
 
 | Key                     | Does                                                              |
 | ----------------------- | ----------------------------------------------------------------- |
@@ -141,6 +144,11 @@ checkboxes right under it:
 | `sr` `sR`               | Refile in the buffer, in the project                              |
 | `x` `X`                 | Toggle the checkbox, add or remove it; also on a selection or heading |
 | `#`                     | Update the `[/]` and `[%]` counters up to the next heading        |
+| `f`                     | Jump between a footnote and its definition, elsewhere add a new one |
+| `-`                     | Change the list's bullets: `-` `+` `*` `1.` `1)`; on other lines the same as `i` |
+| `i`                     | Turn a line or a heading into a list item, or an item into text   |
+| `h` `*`                 | Turn a line or a list item into a heading, or a heading into text |
+| `C`                     | Wrap the line in a code block and type its language               |
 | `ba` `bb`               | Align, blank the cell                                             |
 | `bc` `bj` `bJ`          | Create or convert, convert under the cursor, with a blank header  |
 | `bm` `bM` `bii`         | `hjkl` modes: move row/column, move cell, insert row/column       |
@@ -149,6 +157,9 @@ checkboxes right under it:
 | `bsa` `bsn` `bst`       | Sort by the column: alphabetic, numeric, time; uppercase reverses |
 | `by` `bY`               | Yank as TSV, without the header                                   |
 | `bet` `beT` `beb`       | Convert to TSV, without the header, to a box-drawing table        |
+
+`-`, `i`, `h`, `*` and `C` also work on a selection: all its lines become what the first one
+does.
 
 Change or remove single keys by mode. An action is a name from the first table, a
 function, or a module's method with its argument:

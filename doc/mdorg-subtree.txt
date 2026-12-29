@@ -31,6 +31,7 @@ It provides actions to:
     (`org-forward-heading-same-level`, `org-backward-heading-same-level`)
 - Move a subtree up / down past its sibling (`org-move-subtree-up`,
     `org-move-subtree-down`)
+- Turn text and list items into headings and back (`org-toggle-heading`)
 - Insert a heading of the same level after the subtree (`org-insert-heading`)
 - Delete a subtree into a register (`org-cut-subtree`)
 - Refile a subtree under another heading of the buffer, or of any markdown file
@@ -104,7 +105,8 @@ API                                  *mdorg-subtree-headings-and-subtrees-api*
 
 All actions return `true`, also when they can’t act and report why with
 `vim.notify`. `promote_heading()` and `demote_heading()` return `false` off a
-heading line, silently, for their key to fall back.
+heading line, silently, for their key to fall back, `toggle_heading()` where
+there can’t be a heading.
 
 - `promote()`, `demote()`: change the level of every heading in the subtree.
 - `promote_heading()`, `demote_heading()`: change the level of the heading under
@@ -129,6 +131,14 @@ heading line, silently, for their key to fall back.
     `org-insert-heading-respect-content` (doom emacs’ `M-RET`), without org’s
     blank line guessing: blank lines ending the subtree stay above the new heading,
     and one more separates it from what follows.
+- `toggle_heading({ strip_checkbox? })`: turn a line of text or a list item into
+    a heading, one level below the heading it’s under, or a heading into text. In
+    visual mode does to all lines what the first one needs, nested items become
+    deeper headings. Returns false in code, tables, block quotes and on blank
+    lines. The checkbox of an item goes away: `strip_checkbox(text)` returns the
+    text without it, by default without `[ ]`, `[x]`, `[X]` or `[-]`. The action
+    `require("mdorg.actions").toggle_heading()` uses the checkboxes `mdorg.list` is
+    configured with, and updates the counters.
 - `in_subtree()`: whether the cursor is on or below a heading.
 - `is_heading()`: whether the cursor is on a heading line.
 - `select_textobject("subtree", ai_type)`: for `x`/`o` mappings. `"a"` selects

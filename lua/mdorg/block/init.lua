@@ -1,4 +1,5 @@
--- Block elements as textobjects: paragraphs, headings, code blocks and other leaf blocks.
+-- Block elements as textobjects: paragraphs, headings, code blocks and other leaf blocks;
+-- wrapping lines in a code block.
 local Region = require("mdorg.region")
 
 local M = {}
@@ -14,16 +15,23 @@ local block_types = {
 	link_reference_definition = true,
 }
 
+---@param lnum integer 1-based
 ---@return TSNode?
-local function block_at_cursor()
+local function node_at(lnum)
 	local parser = vim.treesitter.get_parser(0, "markdown", { error = false })
 	if not parser then
 		return nil
 	end
 	-- end of the line: its start may still belong to a parent block
-	local row = vim.fn.line(".") - 1
-	local col = math.max(#vim.api.nvim_get_current_line():gsub("%s+$", "") - 1, 0)
-	local node = parser:parse()[1]:root():named_descendant_for_range(row, col, row, col)
+	local row = lnum - 1
+	local col = math.max(#vim.fn.getline(lnum):gsub("%s+$", "") - 1, 0)
+	return parser:parse()[1]:root():named_descendant_for_range(row, col, row, col)
+end
+
+---@param lnum integer 1-based
+---@return TSNode?
+local function block_at(lnum)
+	local node = node_at(lnum)
 	while node and not block_types[node:type()] do
 		node = node:parent()
 	end
@@ -85,7 +93,7 @@ end
 ---@param ai_type mdorg.TextobjectType
 ---@return mdorg.Region[]
 function M.regions(_, ai_type)
-	local node = block_at_cursor()
+	local node = block_at(vim.fn.line("."))
 	if not node then
 		return {}
 	end
@@ -102,6 +110,96 @@ function M.regions(_, ai_type)
 		return { Region.charwise(first, start_col + 1, last, #vim.fn.getline(last)) }
 	end
 	return { Region.linewise(first, ai_type == "a" and Region.with_blank_below(last) or last) }
+end
+
+---Indent and quote markers all the lines start with
+---@param lines string[]
+---@return string
+local function common_prefix(lines)
+	local prefix
+	for _, line in ipairs(lines) do
+		if not line:match("^[%s>]*$") then
+			local own = line:match("^[%s>]*")
+			prefix = prefix or own
+			while not vim.startswith(own, prefix) do
+				prefix = prefix:sub(1, -2)
+			end
+		end
+	end
+	return prefix or lines[1]
+end
+
+---Whether a fenced code block goes on outside the lines
+---@param block? TSNode
+---@param first integer 1-based
+---@param last integer
+---@return boolean
+local function is_split(block, first, last)
+	if not block or block:type() ~= "fenced_code_block" then
+		return false
+	end
+	local block_first, block_last = line_range(block)
+	return block_first < first or block_last > last
+end
+
+---What comes before the text of the innermost list item or block quote a line is in
+---@param lnum integer 1-based
+---@return string # spaces and quote markers, "" outside of them
+local function container_indent(lnum)
+	local node = node_at(lnum)
+	while node and node:type() ~= "list_item" and node:type() ~= "block_quote" do
+		node = node:parent()
+	end
+	if not node then
+		return ""
+	end
+	for child in node:iter_children() do
+		if child:named() and not child:type():match("_marker") then
+			local row, col = child:start()
+			return (vim.fn.getline(row + 1):sub(1, col):gsub("[^>%s]", " "))
+		end
+	end
+	return ""
+end
+
+---Put the selected lines, or the cursor line, between code fences and start insert mode at the
+---opening one, to type the language. On a blank line that's an empty block.
+---@return boolean # false inside a code block, or with a part of one selected
+function M.wrap_in_code_block()
+	local first, last = Region.selected_lines()
+	local block = block_at(first)
+	if is_split(block, first, last) or is_split(block_at(last), first, last) then
+		return false
+	end
+
+	local lines = vim.api.nvim_buf_get_lines(0, first - 1, last, false)
+	local indent = common_prefix(lines)
+	local container = container_indent(first)
+	if block and block:type() == "indented_code_block" then
+		indent = container
+		local quote = container:match("^.*>%s?") or ""
+		for i, line in ipairs(lines) do
+			local spaces = line:match("^%s*", #quote + 1)
+			local shifted = Region.shift_indent(spaces, -4, Region.columns(quote))
+			lines[i] = line:sub(1, #quote) .. shifted .. line:sub(#quote + #spaces + 1)
+		end
+	elseif Region.columns(indent) > Region.columns(container) + 3 then
+		-- too deep for a fence
+		indent = container
+	end
+	local longest = 2
+	for ticks in table.concat(lines, "\n"):gmatch("`+") do
+		longest = math.max(longest, #ticks)
+	end
+	local fence = indent .. ("`"):rep(longest + 1)
+	table.insert(lines, 1, fence)
+	table.insert(lines, fence)
+
+	Region.end_visual()
+	vim.api.nvim_buf_set_lines(0, first - 1, last, false, lines)
+	vim.api.nvim_win_set_cursor(0, { first, 0 })
+	vim.cmd.startinsert({ bang = true })
+	return true
 end
 
 M.select_textobject, M.mini_ai_spec = Region.textobject_functions(M.regions)

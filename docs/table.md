@@ -328,6 +328,10 @@ vim.keymap.set("i", "<CR>", with_fallback(mt.next_row, "<CR>"))
 vim.keymap.set("n", "<CR>", with_fallback(function() return mt.blank_cell { insert = true } end, "<CR>"))
 vim.keymap.set("n", "o", with_fallback(function() return mt.insert_row { insert = true } end, "o"))
 vim.keymap.set("n", "O", with_fallback(function()
+  local cell = mt.cursor_cell()
+  if cell and cell.row == 1 then
+    return false -- above the header is outside the table
+  end
   return mt.insert_row { position = "before", insert = true }
 end, "O"))
 

@@ -2,6 +2,7 @@
 -- element handlers: the first one that doesn't return false has handled it. When all of them
 -- pass, the action returns false too, so that its key can do what it usually does.
 local Config = require("mdorg.config")
+local Region = require("mdorg.region")
 
 local M = {}
 
@@ -118,14 +119,6 @@ local function insert_item(direction)
 	}
 end
 
----@param position "before" | "after"
----@return mdorg.Handler
-local function open_row(position)
-	return table_edit(function(tables)
-		return tables.insert_row({ position = position, insert = true })
-	end)
-end
-
 ---@param label string
 ---@param action fun(tables: table, direction: Direction, session: table) `session` is a table kept until the mode ends
 ---@return mdorg.Handler
@@ -144,11 +137,35 @@ local function table_mode(label, action)
 	}
 end
 
+---Toggle headings, with the list module's checkboxes and counters
+---@param subtree table
+---@return boolean
+local function toggle_heading(subtree)
+	if not Config.uses("list") then
+		return subtree.toggle_heading()
+	end
+	local list = require("mdorg.list")
+	local update_dependents = list.track_items(Region.selected_lines())
+	local removed_box = false
+	local handled = subtree.toggle_heading({
+		strip_checkbox = function(text)
+			local stripped = list.strip_checkbox(text)
+			removed_box = removed_box or stripped ~= text
+			return stripped
+		end,
+	})
+	if removed_box then
+		update_dependents()
+	end
+	return handled
+end
+
 ---@type table<string, mdorg.Handler[]>
 M.chains = {
-	-- doom's RET: follow the link, type a new value into the cell, update the cookie, toggle the checkbox
+	-- doom's RET: follow the link or footnote, type a new value into the cell, update the cookie, toggle the checkbox
 	dwim = {
 		call("link", "follow"),
+		call("link", "follow_footnote"),
 		table_edit(function(tables)
 			return tables.blank_cell({ insert = true })
 		end),
@@ -159,8 +176,21 @@ M.chains = {
 	next_cell = { table_nav("next_cell") },
 	prev_cell = { table_nav("prev_cell") },
 	-- vim's o/O, where they'd break a table
-	open_below = { open_row("after") },
-	open_above = { open_row("before") },
+	open_below = {
+		table_edit(function(tables)
+			return tables.insert_row({ insert = true })
+		end),
+	},
+	open_above = {
+		table_edit(function(tables)
+			local cell = tables.cursor_cell()
+			-- there are no rows above the header: that's a line outside the table
+			if cell and cell.row == 1 then
+				return false
+			end
+			return tables.insert_row({ position = "before", insert = true })
+		end),
+	},
 	-- doom's C-RET / C-S-RET
 	insert_below = { insert_row("after"), insert_item("below") },
 	insert_above = { insert_row("before"), insert_item("above") },
@@ -179,6 +209,13 @@ M.chains = {
 	move_right = { table_move("right"), call("subtree", "demote_heading"), call("list", "change_level", "indent") },
 	move_up = { table_move("up"), heading_move("move_up"), list_move("up") },
 	move_down = { table_move("down"), heading_move("move_down"), list_move("down") },
+	-- org-ctrl-c-minus
+	cycle_bullet = {
+		call("list", "cycle_bullet"),
+		call("list", "toggle_item"),
+	},
+	-- org-ctrl-c-star
+	toggle_heading = { { "subtree", toggle_heading } },
 	promote_heading = { call("subtree", "promote_heading") },
 	demote_heading = { call("subtree", "demote_heading") },
 	-- hjkl modes, see mdorg.hydra

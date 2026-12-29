@@ -186,6 +186,23 @@ function M.update_around(items)
 	update_sections(parser, root, sections)
 end
 
+---Recalculate the cookies in every section the lines are in
+---@param first integer 1-based
+---@param last integer
+function M.update_lines(first, last)
+	local parser = assert(vim.treesitter.get_parser(0, "markdown"))
+	local root = parser:parse()[1]:root()
+	last = math.min(last, vim.api.nvim_buf_line_count(0))
+	local sections = {}
+	local row = first - 1
+	while row < last do
+		local section_first, section_last = Items.section_rows(root, row)
+		sections[#sections + 1] = { section_first, section_last }
+		row = section_last
+	end
+	update_sections(parser, root, sections)
+end
+
 ---Recalculate the cookies between the headings around the cursor (org-update-statistics-cookies)
 ---@param opts? { at_cursor?: boolean } at_cursor: only when the cursor is on one
 ---@return boolean # false when there are none

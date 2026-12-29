@@ -1,5 +1,5 @@
--- Textobject regions: picking one out of nested ones and selecting it. Knows nothing about
--- markdown; the one thing element modules share.
+-- Textobject regions: picking one out of nested ones and selecting it; the lines of the
+-- selection; indents with tabs. Knows nothing about markdown; the one thing element modules share.
 local M = {}
 
 ---@class mdorg.Position
@@ -42,7 +42,7 @@ end
 
 ---@param lnum integer
 ---@return boolean
-local function is_blank(lnum)
+function M.is_blank(lnum)
 	return vim.fn.getline(lnum):match("^%s*$") ~= nil
 end
 
@@ -51,7 +51,7 @@ end
 ---@return integer
 function M.with_blank_below(last)
 	local line_count = vim.api.nvim_buf_line_count(0)
-	while last < line_count and is_blank(last + 1) do
+	while last < line_count and M.is_blank(last + 1) do
 		last = last + 1
 	end
 	return last
@@ -62,7 +62,7 @@ end
 ---@param last integer
 ---@return integer
 function M.without_blank_end(first, last)
-	while last > first and is_blank(last) do
+	while last > first and M.is_blank(last) do
 		last = last - 1
 	end
 	return last
@@ -98,6 +98,51 @@ end
 function M.visual_mode()
 	local mode = vim.fn.mode()
 	return (mode == "v" or mode == "V" or mode == "\22") and mode or nil
+end
+
+-- whatever 'tabstop' is: markdown's
+local TAB_WIDTH = 4
+
+---Width of a text, tabs expanded
+---@param text string without multibyte characters
+---@param start? integer column it starts at, default 0
+---@return integer
+function M.columns(text, start)
+	start = start or 0
+	local column = start
+	for char in text:gmatch(".") do
+		column = column + (char == "\t" and TAB_WIDTH - column % TAB_WIDTH or 1)
+	end
+	return column - start
+end
+
+---@param indent string
+---@param amount integer columns to add, negative to remove as many as there are
+---@param start? integer column the indent starts at, default 0
+---@return string
+function M.shift_indent(indent, amount, start)
+	start = start or 0
+	local width = math.max(M.columns(indent, start) + amount, 0)
+	if indent:find("\t") and start % TAB_WIDTH == 0 then
+		return ("\t"):rep(math.floor(width / TAB_WIDTH)) .. (" "):rep(width % TAB_WIDTH)
+	end
+	return (" "):rep(width)
+end
+
+---Lines of the visual selection, or the cursor line without one
+---@return integer first 1-based
+---@return integer last 1-based, inclusive
+function M.selected_lines()
+	local cursor = vim.fn.line(".")
+	local anchor = M.visual_mode() and vim.fn.line("v") or cursor
+	return math.min(anchor, cursor), math.max(anchor, cursor)
+end
+
+---End the selection as an operator would
+function M.end_visual()
+	if M.visual_mode() then
+		vim.cmd("normal! \27")
+	end
 end
 
 ---Current visual selection; nil if there's none, or it's one character: that's a fresh one,
@@ -158,9 +203,7 @@ local function select_region(region)
 			return false
 		end
 	end
-	if M.visual_mode() then
-		vim.cmd("normal! \27")
-	end
+	M.end_visual()
 	vim.api.nvim_win_set_cursor(0, { from.line, from.col - 1 })
 	vim.cmd("normal! " .. region.vis_mode)
 	vim.api.nvim_win_set_cursor(0, { to.line, to.col - 1 })

@@ -1,5 +1,10 @@
---- Follow the markdown link under the cursor
+--- Follow the markdown link or footnote under the cursor, go to the next link
+local Footnotes = require("mdorg.link.footnotes")
+
 local M = {}
+
+M.follow_footnote = Footnotes.follow
+M.footnote = Footnotes.action
 
 ---@class mdorg.LinkConfig
 ---@field goto_definition? fun() opens a note the LSP can resolve, e.g. with a picker
@@ -109,7 +114,7 @@ function M.follow()
 	end
 
 	-- markdown_oxide resolves neither ../ paths nor non-markdown files
-	-- ponytail: #heading is dropped here, search for it if ../note.md#heading links get common
+	-- TODO: #heading is dropped here, search for it if ../note.md#heading links get common
 	local path = vim.uri.decode((target:gsub("#.*", "")))
 	local file = vim.fs.normalize(path)
 	if not vim.startswith(file, "/") then
@@ -123,6 +128,81 @@ function M.follow()
 		system_open(file)
 	end
 	return true
+end
+
+---@param node TSNode of the inline tree
+---@return integer[]? position 0-based row and column, nil when it's not a link
+local function link_start(node)
+	local row, col, _, end_col = node:range()
+	local line = vim.fn.getline(row + 1)
+	if node:type() ~= "shortcut_link" then
+		-- `[^1][^2]` are two footnotes
+		return line:sub(col + 1, col + 2) ~= "[^" and { row, col } or nil
+	end
+	-- `[[note]]` is `[note]` in brackets
+	local is_wiki_link = line:sub(col, col) == "[" and line:sub(end_col + 1, end_col + 1) == "]"
+	return is_wiki_link and { row, col - 1 } or nil
+end
+
+---@return integer[][] 0-based rows and columns, in order
+local function link_starts()
+	local parser = vim.treesitter.get_parser(0, "markdown", { error = false })
+	if not parser then
+		return {}
+	end
+	parser:parse(true) -- links live in injected trees
+	local inline = parser:children().markdown_inline
+	local query = vim.treesitter.query.parse(
+		"markdown_inline",
+		[[[(inline_link) (full_reference_link) (collapsed_reference_link) (shortcut_link)
+			(uri_autolink) (email_autolink)] @link]]
+	)
+	local starts = {}
+	for _, tree in pairs(inline and inline:trees() or {}) do
+		for _, node in query:iter_captures(tree:root(), 0) do
+			starts[#starts + 1] = link_start(node)
+		end
+	end
+	table.sort(starts, function(a, b)
+		return a[1] < b[1] or (a[1] == b[1] and a[2] < b[2])
+	end)
+	return starts
+end
+
+---Go `count` links away, or as far as they go
+---@param direction 1|-1
+---@param count integer
+---@return boolean
+local function go_to_link(direction, count)
+	local row, col = vim.fn.line(".") - 1, vim.fn.col(".") - 1
+	local ahead = vim.tbl_filter(function(start)
+		local distance = start[1] ~= row and start[1] - row or start[2] - col
+		return distance * direction > 0
+	end, link_starts())
+	if #ahead == 0 then
+		vim.notify("No further link", vim.log.levels.WARN, { title = "mdorg" })
+		return true
+	end
+	count = math.min(count, #ahead)
+	local target = ahead[direction == 1 and count or #ahead - count + 1]
+	vim.cmd("normal! m'")
+	vim.api.nvim_win_set_cursor(0, { target[1] + 1, target[2] })
+	vim.cmd("normal! zv")
+	return true
+end
+
+---Go to the next link (org-next-link)
+---@param count? integer default v:count1
+---@return boolean
+function M.next_link(count)
+	return go_to_link(1, count or vim.v.count1)
+end
+
+---Go to the previous link (org-previous-link)
+---@param count? integer default v:count1
+---@return boolean
+function M.prev_link(count)
+	return go_to_link(-1, count or vim.v.count1)
 end
 
 return M

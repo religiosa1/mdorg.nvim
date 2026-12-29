@@ -22,6 +22,12 @@ function returns false when the cursor isn't in a list, so its key can fall back
 - `move_item(direction, count?)`: move the item with its children `"up"` or `"down"`
   past its neighbour, as org's `M-up` and `M-down`. Numbers and blank lines between the
   items stay in place. At the end of the list it says so.
+- `cycle_bullet()`: change the bullets of the current item's list, not of nested ones, to the
+  next kind: `-`, `+`, `*`, `1.`, `1)`, as `org-cycle-list-bullet`.
+- `toggle_item()`: turn a line of text or a heading into an item, or an item into text without
+  its marker and checkbox, as `org-toggle-item`. In visual mode does to all lines what the first
+  one needs; selected headings become nested items with the text below them. Adds blank lines
+  where the text would otherwise join an item. Returns false in code, tables and on blank lines.
 - `select_textobject("item", ai_type)`, `mini_ai_spec("item")`: the item under the cursor.
   `"a"` is its lines with children, `"i"` its text without the marker and checkbox. A
   count, or repeating it, selects the enclosing items, then the whole list.
@@ -54,8 +60,9 @@ links they're left alone, also when the link is a `[1/2]` with a `[1/2]: url` li
 looks like one, e.g. `[50%]`, is updated too. A cookie in a heading changes the heading's
 text, which breaks links to it.
 
-Both are updated after toggling, adding or removing a checkbox, inserting an item with one
-and changing an item's level. As in org, nothing happens when you delete an item or edit the
+Both are updated after toggling, adding or removing a checkbox, inserting an item with one,
+changing an item's level and turning one with a checkbox into text or a heading. As in org,
+nothing happens when you delete an item, add or remove a heading between items, or edit the
 text by hand: call `update_statcookies()` for the cookies, the parents are fixed by the next
 toggle in the list, with `"ignore"` by the next one below them.
 
@@ -68,9 +75,12 @@ doesn't map their keys. A new item next to one with a checkbox still gets its ow
   of an item, for keys like `<CR>`. Returns false when there's no checkbox.
 - `toggle_checkbox_presence()`: add a checkbox to the current item, or remove it. In visual
   mode or on a heading, does to all items what the first one needs.
+- `strip_checkbox(text)`: the text of an item without its checkbox.
 - `update_statcookies(opts?)`: recalculate the cookies between the headings around the
   cursor. With `{ at_cursor = true }` only when the cursor is on one. Returns false when
   there are none.
+- `track_items(first, last)`: for your own edits that take items out of these lines: call it
+  before, and the function it returns after, to update the parents and cookies around.
 
 Defaults:
 
@@ -98,6 +108,13 @@ A checkbox character wins over a cookie's right after the marker: with
   Returns false when there isn't one. URLs go to `vim.ui.open()`, targets a language
   server can resolve (e.g. markdown-oxide) to its definition, other files are opened by
   their path relative to the buffer.
+- `next_link(count?)`, `prev_link(count?)`: go to a link, `count` (default `v:count1`) times.
+  Images, footnotes and `[ref]` alone are skipped.
+- `follow_footnote()`: go from a `[^1]` to its definition, or from the first line of a definition
+  to the closest reference above it, else below. Returns false on neither.
+- `footnote()`: the same, but elsewhere adds a new footnote after the cursor, as
+  `org-footnote-action`: with the smallest unused number, its definition at the end of the
+  buffer, in insert mode. A reference without a definition gets one.
 - `target_at_cursor()`: the target as written, nil without a link.
 
 ```lua
@@ -120,3 +137,7 @@ Textobject for paragraphs, headings, code blocks and other blocks:
 `select_textobject("block", ai_type)`, `mini_ai_spec("block")`. `"a"` takes the blank
 lines below too. `"i"` is the text of a heading, the lines between code fences, or the
 block itself. A paragraph in a list item is taken without the marker.
+
+`wrap_in_code_block()`: put the current line, or the selected ones, between code fences and start
+insert mode at the opening one, to type the language. On a blank line that's an empty block.
+Returns false inside a code block, or with only a part of one selected.

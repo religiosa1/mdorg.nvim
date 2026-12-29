@@ -115,6 +115,18 @@ function M.insert_heading()
 	return report(err)
 end
 
+---@class mdorg.ToggleHeadingArgs
+---@field strip_checkbox? fun(text: string): string takes the checkbox off the text of an item;
+---by default [ ], [x], [X] and [-]
+
+---Turns a line of text or a list item into a heading, or a heading into text
+---(org-toggle-heading). In visual mode does to all lines what the first one needs.
+---@param opts? mdorg.ToggleHeadingArgs
+---@return boolean # false when the line can't be a heading
+function M.toggle_heading(opts)
+	return require("mdorg.subtree.toggle").toggle(opts)
+end
+
 ---@class DeleteArgs
 ---@field register? string register to delete into; defaults to v:register, "_" discards
 

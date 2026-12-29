@@ -20,7 +20,7 @@ local M = {}
 
 ---@type mdorg.KeySpec[]
 M.preset = {
-	{ "n", "<CR>", "dwim", "Follow link, change table cell, toggle checkbox" },
+	{ "n", "<CR>", "dwim", "Follow link or footnote, change table cell, toggle checkbox" },
 	{ "i", "<CR>", "next_row", "Next table row" },
 	{ "ni", "<Tab>", "next_cell", "Next table cell" },
 	{ "ni", "<S-Tab>", "prev_cell", "Previous table cell" },
@@ -37,10 +37,20 @@ M.preset = {
 	{ "n", ">>", "demote_heading", "Demote heading" },
 	{ "nxo", "gj", { "subtree", "next_sibling" }, "Next sibling heading" },
 	{ "nxo", "gk", { "subtree", "prev_sibling" }, "Previous sibling heading" },
+	{ "nxo", "]l", { "link", "next_link" }, "Next link" },
+	{ "nxo", "[l", { "link", "prev_link" }, "Previous link" },
 
 	{ "nx", "<localleader>x", { "list", "toggle_checkbox" }, "Toggle checkbox", checkboxes = true },
 	{ "nx", "<localleader>X", { "list", "toggle_checkbox_presence" }, "Add or remove checkbox", checkboxes = true },
 	{ "n", "<localleader>#", { "list", "update_statcookies" }, "Update statistics cookies", checkboxes = true },
+
+	{ "n", "<localleader>f", { "link", "footnote" }, "New footnote, or jump to its other end" },
+	{ "n", "<localleader>-", "cycle_bullet", "Cycle list bullet, or toggle item" },
+	{ "x", "<localleader>-", { "list", "toggle_item" }, "Toggle list item" },
+	{ "nx", "<localleader>i", { "list", "toggle_item" }, "Toggle list item" },
+	{ "nx", "<localleader>h", "toggle_heading", "Toggle heading" },
+	{ "nx", "<localleader>*", "toggle_heading", "Toggle heading" },
+	{ "nx", "<localleader>C", { "block", "wrap_in_code_block" }, "Wrap in a code block" },
 
 	{ "n", "<localleader>sh", { "subtree", "promote" }, "Promote subtree" },
 	{ "n", "<localleader>sl", { "subtree", "demote" }, "Demote subtree" },

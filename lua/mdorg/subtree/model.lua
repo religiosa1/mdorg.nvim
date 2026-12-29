@@ -83,24 +83,55 @@ function M.ancestors(headings, i)
 	return chain
 end
 
+---@param text string
+---@param level integer
+---@return string
+function M.atx_line(text, level)
+	local marker = string.rep("#", level)
+	-- escaped, as a trailing ` #` would be an ATX closing sequence
+	return text == "" and marker or marker .. " " .. text:gsub("(%s)(#+)$", "%1\\%2")
+end
+
+---Keep the text of a heading from starting a list, a quote or a heading on a line of its own
+---NOTE: list.toggle has the same, modules don't share markdown code
+---@param text string
+---@return string
+function M.escape_start(text)
+	return (
+		text:gsub("^(%d+)([.)])%f[%s%z]", "%1\\%2")
+			:gsub("^([-+*])%f[%s%z]", "\\%1")
+			:gsub("^(#+)%f[%s]", "\\%1")
+			:gsub("^>", "\\>")
+	)
+end
+
+---Undo escape_start, a heading doesn't need it
+---@param text string
+---@return string
+function M.unescape_start(text)
+	return (
+		text:gsub("^(%d+)\\([.)])%f[%s%z]", "%1%2")
+			:gsub("^\\([-+*])%f[%s%z]", "%1")
+			:gsub("^\\(#+)%f[%s]", "%1")
+			:gsub("^\\>", ">")
+	)
+end
+
 ---Heading lines at another level; setext headings turn into ATX.
 ---@param lines string[] the heading's own lines
 ---@param heading Heading
 ---@param level integer
 ---@return string[]
 function M.rewrite(lines, heading, level)
-	local marker = string.rep("#", level)
 	if heading.setext then
 		local text = {}
 		for k = 1, #lines - 1 do
 			table.insert(text, vim.trim(lines[k]))
 		end
-		-- escaped, as a trailing ` #` would be an ATX closing sequence
-		local joined = table.concat(text, " "):gsub("(%s)(#+)$", "%1\\%2")
-		return { joined == "" and marker or marker .. " " .. joined }
+		return { M.atx_line(table.concat(text, " "), level) }
 	end
 	local indent, rest = lines[1]:match("^(%s*)#+(.*)$")
-	return { indent .. marker .. rest }
+	return { indent .. string.rep("#", level) .. rest }
 end
 
 ---Error for a level shift taking any of the headings out of 1..6.

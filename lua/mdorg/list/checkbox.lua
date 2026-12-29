@@ -64,25 +64,11 @@ local function fix_parents(list)
 	end
 end
 
----@param item TSNode
----@return TSNode? item it's nested in; a block quote in between separates them
-local function parent_item(item)
-	local container = Items.closest(item:parent():parent(), { "list_item", "block_quote" })
-	return container and container:type() == "list_item" and container or nil
-end
-
----@param item TSNode
----@return TSNode list the item is in, at any depth
-local function outermost_list(item)
-	local parent = parent_item(item)
-	return parent and outermost_list(parent) or assert(item:parent())
-end
-
 ---@param items TSNode[]
 local function fix_lists(items)
 	local fixed = {}
 	for _, item in ipairs(items) do
-		local list = outermost_list(item)
+		local list = Items.outermost_list(item)
 		if not fixed[list:id()] then
 			fixed[list:id()] = true
 			fix_parents(list)
@@ -95,11 +81,11 @@ end
 local function fix_ancestors(items)
 	local ancestors, seen = {}, {}
 	for _, item in ipairs(items) do
-		local parent = parent_item(item)
+		local parent = Items.parent_item(item)
 		while parent and state_of(parent) and not seen[parent:id()] do
 			seen[parent:id()] = true
 			ancestors[#ancestors + 1] = parent
-			parent = parent_item(parent)
+			parent = Items.parent_item(parent)
 		end
 	end
 	-- the innermost first: outer ones depend on them
@@ -127,18 +113,49 @@ function M.refresh()
 	end
 end
 
+---Remember what depends on the items in the lines, before an edit takes some of them away
+---@param first integer 1-based
+---@param last integer
+---@return fun() update brings it up to date after the edit
+function M.track(first, last)
+	local parser = assert(vim.treesitter.get_parser(0, "markdown"))
+	local line_count = vim.api.nvim_buf_line_count(0)
+	-- by row: they're above the edit, while nodes don't outlive it
+	local parent_rows = {}
+	for _, item in ipairs(Items.nodes_in_rows(parser:parse()[1]:root(), "(list_item) @item", first - 1, last)) do
+		local parent = Items.parent_item(item)
+		while parent do
+			local row = parent:start()
+			parent_rows[row] = row < first - 1 or nil
+			parent = Items.parent_item(parent)
+		end
+	end
+
+	return function()
+		local root = parser:parse()[1]:root()
+		local remaining = {}
+		for row in pairs(parent_rows) do
+			for _, parent in ipairs(Items.nodes_in_rows(root, "(list_item) @item", row, row + 1)) do
+				vim.list_extend(remaining, Items.children_of(parent))
+			end
+		end
+		update_parents(remaining)
+		local added = vim.api.nvim_buf_line_count(0) - line_count
+		Cookies.update_lines(math.max(first - 1, 1), last + added)
+	end
+end
+
 ---Rows the actions work on instead of the current item: the selection, or below the heading
 ---the cursor is on
 ---@param root TSNode
 ---@return integer? first 0-based, nil without a selection or a heading
 ---@return integer? last 0-based, exclusive
 local function range_at_cursor(root)
-	local cursor_row = vim.fn.line(".") - 1
 	if Region.visual_mode() then
-		local anchor_row = vim.fn.line("v") - 1
-		return math.min(anchor_row, cursor_row), math.max(anchor_row, cursor_row) + 1
+		local first, last = Region.selected_lines()
+		return first - 1, last
 	end
-	local first, last, on_heading = Items.section_rows(root, cursor_row)
+	local first, last, on_heading = Items.section_rows(root, vim.fn.line(".") - 1)
 	if on_heading then
 		return first, last
 	end
@@ -155,15 +172,7 @@ local function items_in_range()
 	if not first then
 		return nil
 	end
-	local items = {}
-	local query = vim.treesitter.query.parse("markdown", "(list_item) @item")
-	for _, item in query:iter_captures(root, 0, first, last) do
-		local row = item:start()
-		if row >= first and row < last then
-			items[#items + 1] = item
-		end
-	end
-	return items
+	return Items.nodes_in_rows(root, "(list_item) @item", first, last)
 end
 
 ---Update what depends on the items, and end the selection as an operator would
@@ -171,9 +180,7 @@ end
 local function finish(items)
 	update_parents(items)
 	Cookies.update_around(items)
-	if Region.visual_mode() then
-		vim.cmd("normal! \27")
-	end
+	Region.end_visual()
 end
 
 ---@param item TSNode

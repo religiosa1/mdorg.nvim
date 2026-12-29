@@ -34,29 +34,13 @@ local function has_same_numbers(siblings)
 	return siblings[2] ~= nil and Items.parse_item(siblings[1]).digits == Items.parse_item(siblings[2]).digits
 end
 
---- Change the indent of rows first..last (exclusive) by editing the whitespace at `col`
-local function shift_rows(first, last, col, amount)
-	for row = first, last - 1 do
-		local line = Items.get_line(row)
-		local spaces = line:sub(col + 1):match("^%s*")
-		-- lazy continuation lines have no indent to change
-		if not Items.is_blank(line) and spaces ~= "" then
-			if amount > 0 then
-				vim.api.nvim_buf_set_text(0, row, col, row, col, { (" "):rep(amount) })
-			elseif amount < 0 then
-				vim.api.nvim_buf_set_text(0, row, col, row, col + math.min(-amount, #spaces), { "" })
-			end
-		end
-	end
-end
-
 --- Replace the item's marker, keeping its content aligned when the width changes
 local function set_marker(item, marker)
 	local row, col = Items.marker_position(item)
 	local old = Items.parse_item(item).marker
 	if old ~= marker then
 		vim.api.nvim_buf_set_text(0, row, col, row, col + #old, { marker })
-		shift_rows(row + 1, item:end_(), col, #marker - #old)
+		Items.shift_rows(row + 1, item:end_(), col, #marker - #old)
 	end
 end
 
@@ -168,16 +152,16 @@ local function indent(item)
 	local row, col = Items.marker_position(item)
 	local kid_list = Items.children_of_type(item, "list")[1]
 	local kids = kid_list and Items.children_of_type(kid_list, "list_item") or {}
-	local kids_row, kids_col = item:end_(), 0
+	local kids_row, kids_column = item:end_(), 0
 	if kids[1] then
-		kids_row, kids_col = Items.marker_position(kids[1])
+		kids_row, kids_column = kids[1]:start(), Items.marker_column(kids[1])
 		if kids_row == row then
 			return "Cannot indent an item starting with a list"
 		end
 	end
 
-	local _, parent_col = Items.marker_position(new_parent)
-	local new_col = parent_col + content_offset(new_parent, Items.parse_item(new_parent).marker)
+	local column = Items.marker_column(item)
+	local new_column = Items.marker_column(new_parent) + content_offset(new_parent, Items.parse_item(new_parent).marker)
 	local marker = Items.parse_item(item).marker:gsub("^%d+", "1")
 	local step = 1
 	local last_block = new_parent:named_child(new_parent:named_child_count() - 1)
@@ -185,7 +169,7 @@ local function indent(item)
 		local new_siblings = Items.children_of_type(last_block, "list_item")
 		local last = new_siblings[#new_siblings]
 		step = has_same_numbers(new_siblings) and 0 or 1
-		_, new_col = Items.marker_position(last)
+		new_column = Items.marker_column(last)
 		marker = next_marker(last, step)
 	end
 
@@ -199,11 +183,11 @@ local function indent(item)
 			return add_to_digits(digits, i * step)
 		end)))
 	end
-	shift_rows(kids_row, item:end_(), col, new_col - kids_col)
+	Items.shift_rows(kids_row, item:end_(), col, new_column - kids_column)
 
 	local old_marker = Items.parse_item(item).marker
-	vim.api.nvim_buf_set_text(0, row, col, row, col + #old_marker, { (" "):rep(new_col - col) .. marker })
-	shift_rows(row + 1, kids_row, col, new_col - col + #marker - #old_marker)
+	vim.api.nvim_buf_set_text(0, row, col, row, col + #old_marker, { (" "):rep(new_column - column) .. marker })
+	Items.shift_rows(row + 1, kids_row, col, new_column - column + #marker - #old_marker)
 end
 
 --- Move the item after its parent; the siblings below it become its children
@@ -222,6 +206,7 @@ local function outdent(item)
 		return "Cannot outdent an item on its parent's line"
 	end
 
+	local column_change = Items.marker_column(parent) - Items.marker_column(item)
 	local siblings, index = Items.siblings_of(item)
 	local uncles, parent_index = Items.siblings_of(parent)
 	local step = has_same_numbers(uncles) and 0 or 1
@@ -235,11 +220,11 @@ local function outdent(item)
 		end
 	end
 	-- the rest of the parent now follows the item, so has to line up with its content
-	shift_rows(item:end_(), parent:end_(), new_col, new_col + content_offset(item, marker) - col)
+	Items.shift_rows(item:end_(), parent:end_(), new_col, column_change + content_offset(item, marker))
 
 	local old_marker = Items.parse_item(item).marker
 	vim.api.nvim_buf_set_text(0, row, new_col, row, col + #old_marker, { marker })
-	shift_rows(row + 1, item:end_(), new_col, new_col - col + #marker - #old_marker)
+	Items.shift_rows(row + 1, item:end_(), new_col, column_change + #marker - #old_marker)
 end
 
 --- Change the level of the current item only, as org's M-left/right (M-h/M-l in doom)
@@ -319,6 +304,50 @@ function M.move_item(direction, count)
 		vim.api.nvim_win_set_cursor(0, { lnum, math.max(#Items.get_line(lnum - 1) - from_end, 0) })
 	end
 	return true
+end
+
+-- org's order; numbers are kept between "." and ")"
+local NEXT_DELIMITER = { ["-"] = "+", ["+"] = "*", ["*"] = ".", ["."] = ")", [")"] = "-" }
+
+---Change the bullets of the current item's list to the next kind: - + * 1. 1)
+---(org-cycle-list-bullet)
+---@return boolean # false when not in a list
+function M.cycle_bullet()
+	local item = Items.item_at_cursor()
+	if not item then
+		return false
+	end
+	local siblings = Items.siblings_of(item)
+	local delimiter = NEXT_DELIMITER[Items.parse_item(siblings[1]).delimiter]
+	local is_ordered = delimiter == "." or delimiter == ")"
+	for i = #siblings, 1, -1 do
+		local digits = is_ordered and (Items.parse_item(siblings[i]).digits or tostring(i)) or ""
+		set_marker(siblings[i], digits .. delimiter)
+	end
+	return true
+end
+
+---Turn a line of text or a heading into a list item, or an item into text (org-toggle-item).
+---In visual mode do to all lines what the first one needs.
+---@return boolean # false when the line can't be an item
+function M.toggle_item()
+	return require("mdorg.list.toggle").toggle()
+end
+
+---Text of an item without its checkbox, whichever characters are configured
+---@param text string
+---@return string
+function M.strip_checkbox(text)
+	return text:sub(#Items.parse_box(text) + 1)
+end
+
+---For taking items out of a list by other means: call it before the edit, and what it returns
+---after, to update the checkboxes of their parents and the cookies around
+---@param first integer 1-based line
+---@param last integer
+---@return fun()
+function M.track_items(first, last)
+	return Config.has_checkboxes() and Checkbox.track(first, last) or function() end
 end
 
 ---Text of an item: without its marker and checkbox, children included
