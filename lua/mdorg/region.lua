@@ -95,7 +95,7 @@ function M.sort_nested(regions)
 end
 
 ---@return "v"|"V"|"\22"|nil
-local function visual_mode()
+function M.visual_mode()
 	local mode = vim.fn.mode()
 	return (mode == "v" or mode == "V" or mode == "\22") and mode or nil
 end
@@ -104,7 +104,7 @@ end
 ---as for vim's own textobjects (`vap`)
 ---@return mdorg.Region?
 local function selection()
-	local mode = visual_mode()
+	local mode = M.visual_mode()
 	if not mode then
 		return nil
 	end
@@ -148,7 +148,7 @@ end
 local function select_region(region)
 	local from, to = region.from, region.to
 	if not to then
-		if visual_mode() then
+		if M.visual_mode() then
 			to = from
 		elseif vim.v.operator == "c" then
 			-- give the operator a space to change
@@ -158,7 +158,7 @@ local function select_region(region)
 			return false
 		end
 	end
-	if visual_mode() then
+	if M.visual_mode() then
 		vim.cmd("normal! \27")
 	end
 	vim.api.nvim_win_set_cursor(0, { from.line, from.col - 1 })

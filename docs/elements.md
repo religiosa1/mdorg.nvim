@@ -5,7 +5,7 @@ alone. They need the markdown treesitter parsers, which ship with Neovim.
 
 ## mdorg.list
 
-List editing as in doom emacs' org-mode. Nothing to set up. Ordered lists are
+List editing as in doom emacs' org-mode. Works without `setup`. Ordered lists are
 renumbered, except for those with the same number on every item (`1. 1. 1.`). Every
 function returns false when the cursor isn't in a list, so its key can fall back.
 
@@ -33,6 +33,64 @@ vim.keymap.set("i", "<C-CR>", function()
   end
 end)
 ```
+
+### Checkboxes
+
+The checkbox of a parent item follows its direct children: `[x]` when all of them are
+checked, `[ ]` when none is, otherwise `[-]`. An item without a checkbox stops this from
+going further up. GitHub has no `[-]` and shows it as text.
+
+`on_parent_toggle` is what toggling an item with checkboxes below it does:
+
+- `"toggle"`: sets all of them too.
+- `"deny"`: nothing, with a message. That's org's way: the parent only follows its children.
+- `"ignore"`: sets only the parent, out of sync with its children. It stays so until one of
+  the items below it changes. Cookies still show the real count: `- [x] parent [0/2]`.
+
+Statistics cookies, org's name for progress counters, are `[/]` and `[%]` in the text. They
+become `[1/3]` and `[33%]`. In a list item they count its direct children, in a block quote
+its top level items, elsewhere the top level items up to the next heading. In code and in
+links they're left alone, also when the link is a `[1/2]` with a `[1/2]: url` line. Other text that
+looks like one, e.g. `[50%]`, is updated too. A cookie in a heading changes the heading's
+text, which breaks links to it.
+
+Both are updated after toggling, adding or removing a checkbox, inserting an item with one
+and changing an item's level. As in org, nothing happens when you delete an item or edit the
+text by hand: call `update_statcookies()` for the cookies, the parents are fixed by the next
+toggle in the list, with `"ignore"` by the next one below them.
+
+`checkboxes = false` turns all of this off: the functions below return false and the preset
+doesn't map their keys. A new item next to one with a checkbox still gets its own.
+
+- `toggle_checkbox(opts?)`: toggle the current item's one, `[-]` becomes `[x]`. In visual
+  mode or on a heading, sets all in the selection or up to the next heading to the opposite
+  of the first one. With `{ text_only = true }` it acts only when the cursor is on the text
+  of an item, for keys like `<CR>`. Returns false when there's no checkbox.
+- `toggle_checkbox_presence()`: add a checkbox to the current item, or remove it. In visual
+  mode or on a heading, does to all items what the first one needs.
+- `update_statcookies(opts?)`: recalculate the cookies between the headings around the
+  cursor. With `{ at_cursor = true }` only when the cursor is on one. Returns false when
+  there are none.
+
+Defaults:
+
+```lua
+require("mdorg.list").setup {
+  -- leave `- [/] text` alone: some Obsidian plugins and themes use it as a checkbox
+  skip_leading_statcookies = false,
+  -- the character in the brackets: fraction = ":" is for [:] and [1:3]
+  statcookies = { fraction = "/", percent = "%" },
+  -- a character or a list of them: all are read, the first one is written;
+  -- or `checkboxes = false` to do without
+  checkboxes = { unchecked = " ", checked = { "x", "X" }, partial = "-" },
+  -- toggling an item with checkboxes below it: "toggle" sets them too, "deny" leaves it as it
+  -- is, "ignore" sets only the item
+  on_parent_toggle = "toggle",
+}
+```
+
+A checkbox character wins over a cookie's right after the marker: with
+`partial = { "-", "/" }`, `- [/] text` is a checkbox.
 
 ## mdorg.link
 

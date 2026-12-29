@@ -7,7 +7,7 @@ local M = {}
 function M.setup(opts)
 	local Config = require("mdorg.config")
 	Config.setup(opts)
-	for _, module in ipairs({ "table", "subtree", "link" }) do
+	for _, module in ipairs({ "table", "subtree", "list", "link" }) do
 		local filetypes = Config.filetypes_with(module)
 		if #filetypes > 0 then
 			local options = Config.options[module]

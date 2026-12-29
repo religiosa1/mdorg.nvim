@@ -146,12 +146,14 @@ end
 
 ---@type table<string, mdorg.Handler[]>
 M.chains = {
-	-- org-open-at-point / doom's RET: follow the link, or type a new value into the cell
+	-- doom's RET: follow the link, type a new value into the cell, update the cookie, toggle the checkbox
 	dwim = {
 		call("link", "follow"),
 		table_edit(function(tables)
 			return tables.blank_cell({ insert = true })
 		end),
+		call("list", "update_statcookies", { at_cursor = true }),
+		call("list", "toggle_checkbox", { text_only = true }),
 	},
 	next_row = { table_nav("next_row") },
 	next_cell = { table_nav("next_cell") },

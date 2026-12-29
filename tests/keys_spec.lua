@@ -47,6 +47,67 @@ describe("key preset", function()
 		assert.same(2, vim.fn.line("."))
 	end)
 
+	it("<CR> toggles a checkbox and updates a cookie, but follows a link", function()
+		local opened
+		local ui_open = vim.ui.open
+		vim.ui.open = function(url)
+			opened = url
+		end
+		open({ "# H [/]", "", "- [ ] a [l](https://e.com)", "- b" }, 3, 6)
+		press("<CR>")
+		assert.same({ "# H [1/1]", "", "- [x] a [l](https://e.com)", "- b" }, get_buf())
+		vim.api.nvim_win_set_cursor(0, { 3, 9 })
+		press("<CR>")
+		vim.ui.open = ui_open
+		assert.same("https://e.com", opened)
+		assert.same("- [x] a [l](https://e.com)", get_buf()[3])
+
+		vim.api.nvim_buf_set_lines(0, 0, 1, false, { "# H [/]" })
+		vim.api.nvim_win_set_cursor(0, { 1, 5 })
+		press("<CR>")
+		assert.same("# H [1/1]", get_buf()[1])
+		vim.api.nvim_win_set_cursor(0, { 1, 0 })
+		press("<CR>")
+		assert.same(2, vim.fn.line("."))
+	end)
+
+	it("checkbox keys work on the item, the selection and the section", function()
+		open({ "# H [/]", "", "- a", "- b" }, 3, 0)
+		press("Vj mX")
+		assert.same({ "# H [0/2]", "", "- [ ] a", "- [ ] b" }, get_buf())
+		press(" mx")
+		assert.same({ "# H [1/2]", "", "- [ ] a", "- [x] b" }, get_buf())
+		vim.api.nvim_buf_set_lines(0, 3, 4, false, {})
+		press(" m#")
+		assert.same({ "# H [0/1]", "", "- [ ] a" }, get_buf())
+		vim.api.nvim_win_set_cursor(0, { 2, 0 })
+		press(" mx")
+		assert.same({ "Toggle checkbox: nothing to do here" }, messages)
+	end)
+
+	it("does without checkboxes when they're turned off", function()
+		open({ "# H [/]", "", "- [ ] a", "- [ ] b" }, 3, 6, { list = { checkboxes = false } })
+		for _, lhs in ipairs({ "x", "X", "#" }) do
+			assert.same("", vim.fn.maparg(" m" .. lhs, "n"))
+		end
+		press("<CR>")
+		assert.same(4, vim.fn.line("."))
+		local lists = require("mdorg.list")
+		assert.is_false(lists.toggle_checkbox())
+		assert.is_false(lists.toggle_checkbox_presence())
+		assert.is_false(lists.update_statcookies())
+		press("<C-CR>c<Esc>")
+		assert.same({ "# H [/]", "", "- [ ] a", "- [ ] b", "- [ ] c" }, get_buf())
+		lists.setup()
+	end)
+
+	it("passes the list options on", function()
+		open({ "- [ ] a" }, 1, 0, { list = { checkboxes = { checked = "X" } } })
+		press("<CR>")
+		assert.same("- [X] a", get_buf()[1])
+		require("mdorg.list").setup()
+	end)
+
 	it("<CR> follows a link in a cell rather than blanking it", function()
 		local opened
 		local ui_open = vim.ui.open

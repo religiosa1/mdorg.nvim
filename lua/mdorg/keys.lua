@@ -16,10 +16,11 @@ local M = {}
 ---@field [2] string lhs
 ---@field [3] mdorg.Action
 ---@field [4] string description
+---@field checkboxes? boolean not mapped with `list.checkboxes = false`
 
 ---@type mdorg.KeySpec[]
 M.preset = {
-	{ "n", "<CR>", "dwim", "Follow link or change table cell" },
+	{ "n", "<CR>", "dwim", "Follow link, change table cell, toggle checkbox" },
 	{ "i", "<CR>", "next_row", "Next table row" },
 	{ "ni", "<Tab>", "next_cell", "Next table cell" },
 	{ "ni", "<S-Tab>", "prev_cell", "Previous table cell" },
@@ -36,6 +37,10 @@ M.preset = {
 	{ "n", ">>", "demote_heading", "Demote heading" },
 	{ "nxo", "gj", { "subtree", "next_sibling" }, "Next sibling heading" },
 	{ "nxo", "gk", { "subtree", "prev_sibling" }, "Previous sibling heading" },
+
+	{ "nx", "<localleader>x", { "list", "toggle_checkbox" }, "Toggle checkbox", checkboxes = true },
+	{ "nx", "<localleader>X", { "list", "toggle_checkbox_presence" }, "Add or remove checkbox", checkboxes = true },
+	{ "n", "<localleader>#", { "list", "update_statcookies" }, "Update statistics cookies", checkboxes = true },
 
 	{ "n", "<localleader>sh", { "subtree", "promote" }, "Promote subtree" },
 	{ "n", "<localleader>sl", { "subtree", "demote" }, "Demote subtree" },
@@ -116,10 +121,13 @@ local groups = {
 ---@return table<string, table<string, { action: mdorg.Action, desc: string }>> maps mode -> lhs -> action
 local function resolve()
 	local maps = {}
+	local has_checkboxes = Config.options.list.checkboxes ~= false
 	for _, spec in ipairs(M.preset) do
-		for mode in spec[1]:gmatch(".") do
-			maps[mode] = maps[mode] or {}
-			maps[mode][Multikey.normalize(spec[2])] = { action = spec[3], desc = spec[4] }
+		if has_checkboxes or not spec.checkboxes then
+			for mode in spec[1]:gmatch(".") do
+				maps[mode] = maps[mode] or {}
+				maps[mode][Multikey.normalize(spec[2])] = { action = spec[3], desc = spec[4] }
+			end
 		end
 	end
 	local overrides = Config.options.keys

@@ -5,8 +5,10 @@ links, with keys that act on whatever is under the cursor, as in Emacs' org-mode
 (evil-org and doom's flavour of it).
 
 - `<M-l>` demotes a heading, indents a list item, moves a table column right
-- `<CR>` follows a link, or lets you type a new value into a table cell
+- `<CR>` follows a link, toggles a checkbox, or lets you type a new value into a table cell
 - `<C-CR>` adds a table row or a list item, `<M-CR>` an item or a heading
+- checkboxes of parent items and `[1/3]` or `[33%]` counters follow the ones below them,
+  toggling a parent toggles those too
 - `<M-j>` moves a list item, a table row or a whole subtree down
 - `cie` changes the text of a link, bold text or a table cell, `dar` deletes a list item
   or a table, `yaR` yanks a heading's subtree
@@ -27,7 +29,7 @@ full experience, you can pick and choose only tthe functionality you require:
 | --------------- | -------------------------------------------------------- | ---------------------------- |
 | `mdorg.table`   | Tables: align, navigate, rows and columns, sort, convert | [table](docs/table.md)       |
 | `mdorg.subtree` | Headings: promote, demote, move, refile                  | [subtree](docs/subtree.md)   |
-| `mdorg.list`    | List items: insert, move, change level, renumber         | [elements](docs/elements.md) |
+| `mdorg.list`    | List items: insert, move, change level, checkboxes       | [elements](docs/elements.md) |
 | `mdorg.link`    | Follow the link under the cursor                         | [elements](docs/elements.md) |
 | `mdorg.inline`  | Textobjects for links, code, bold, italic                | [elements](docs/elements.md) |
 | `mdorg.block`   | Textobjects for paragraphs, headings, code blocks        | [elements](docs/elements.md) |
@@ -103,6 +105,7 @@ require("mdorg").setup {
   -- options of the modules, see their docs
   table = {},
   subtree = {},
+  list = {}, -- { checkboxes = false } to do without toggling and counting
   link = {},
 }
 ```
@@ -115,7 +118,7 @@ modules not used in a filetype aren't mapped.
 
 | Mode    | Key                  | Action                              | On                                            |
 | ------- | -------------------- | ----------------------------------- | --------------------------------------------- |
-| n       | `<CR>`               | `dwim`                              | Link: follow. Table cell: blank it and insert |
+| n       | `<CR>`               | `dwim`                              | Link: follow. Table cell: blank it and insert. Checkbox item: toggle. `[/]`, `[%]`: update |
 | i       | `<CR>`               | `next_row`                          | Table                                         |
 | n, i    | `<Tab>`, `<S-Tab>`   | `next_cell`, `prev_cell`            | Table                                         |
 | n       | `o`, `O`             | `open_below`, `open_above`          | Table: new aligned row                        |
@@ -127,7 +130,8 @@ modules not used in a filetype aren't mapped.
 | n, x, o | `gj`, `gk`           |                                     | Next and previous sibling heading             |
 | x, o    | `ae` `aE` `ar` `aR`  |                                     | Textobjects, see below; with `i` too          |
 
-Under `<localleader>s` (subtree) and `<localleader>b` (table) are the rest, as in doom:
+The rest are under `<localleader>`, as in doom: `s` for subtrees, `b` for tables, and
+checkboxes right under it:
 
 | Key                     | Does                                                              |
 | ----------------------- | ----------------------------------------------------------------- |
@@ -135,6 +139,8 @@ Under `<localleader>s` (subtree) and `<localleader>b` (table) are the rest, as i
 | `sm`                    | The same with `hjkl` until another key is pressed                 |
 | `sd` `sx`               | Delete the subtree, the same without a register                   |
 | `sr` `sR`               | Refile in the buffer, in the project                              |
+| `x` `X`                 | Toggle the checkbox, add or remove it; also on a selection or heading |
+| `#`                     | Update the `[/]` and `[%]` counters up to the next heading        |
 | `ba` `bb`               | Align, blank the cell                                             |
 | `bc` `bj` `bJ`          | Create or convert, convert under the cursor, with a blank header  |
 | `bm` `bM` `bii`         | `hjkl` modes: move row/column, move cell, insert row/column       |
@@ -155,7 +161,7 @@ require("mdorg").setup {
       ["<M-.>"] = "move_right",
       ["<localleader>n"] = { "subtree", "next_sibling" },
       -- returning false falls back, except on leader keys
-      ["<C-Space>"] = function() return my_checkbox_toggle() end,
+      ["<C-Space>"] = function() return my_action() end,
     },
     textobjects = false, -- e.g. for mini.ai to do them
   },

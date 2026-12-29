@@ -7,6 +7,7 @@ local M = {}
 ---@field keys? boolean|mdorg.KeysConfig map the preset in those filetypes, see `mdorg.keys`
 ---@field table? MarkdownTablePluginConfig
 ---@field subtree? MarkdownSubtreeConfig
+---@field list? mdorg.ListConfig
 ---@field link? mdorg.LinkConfig
 
 ---@class mdorg.KeysConfig
@@ -22,6 +23,7 @@ M.defaults = {
 	keys = false,
 	table = {},
 	subtree = {},
+	list = {},
 	link = {},
 }
 
