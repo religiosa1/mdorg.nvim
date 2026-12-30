@@ -128,6 +128,8 @@ Links to a place in a note are stored first and inserted later, as in org:
   its target and text (`org-insert-link`); images, reference links and emails are left alone.
 - `insert_last_link()`: insert the link stored last, without asking
   (`org-insert-last-stored-link`).
+- `remove_link()`: remove the link under the cursor and keep its text, or the target when it has
+  none. Returns false without a link; leaves alone the same ones as `insert_link()`.
 - `create_id()`: add an ID to the heading, paragraph or list item under the cursor. Returns false
   elsewhere.
 
@@ -137,7 +139,7 @@ Paths of inserted links are relative to the file they're in. An inserted link le
 require("mdorg.link").setup {
   -- how to go to a note the language server resolves
   goto_definition = function() vim.lsp.buf.definition() end,
-  -- false turns off the four functions above: they return false and the preset doesn't map them
+  -- false turns off the five functions above: they return false and the preset doesn't map them
   editing = true,
   -- how IDs are written: "block", "html" or "attribute"
   id_style = "block",

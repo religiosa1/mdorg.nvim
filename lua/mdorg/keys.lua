@@ -50,6 +50,7 @@ M.preset = {
 	{ "n", "<localleader>ls", { "link", "store_link" }, "Store link", option = LINK_EDITING },
 	{ "nx", "<localleader>ll", { "link", "insert_link" }, "Insert or change link", option = LINK_EDITING },
 	{ "n", "<localleader>lS", { "link", "insert_last_link" }, "Insert last stored link", option = LINK_EDITING },
+	{ "n", "<localleader>ld", { "link", "remove_link" }, "Remove link, keep its text", option = LINK_EDITING },
 	{ "n", "<localleader>I", { "link", "create_id" }, "Add an ID", option = LINK_EDITING },
 	{ "n", "<localleader>-", "cycle_bullet", "Cycle list bullet, or toggle item" },
 	{ "x", "<localleader>-", { "list", "toggle_item" }, "Toggle list item" },

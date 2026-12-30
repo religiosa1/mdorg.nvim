@@ -23,6 +23,7 @@ end
 M.store_link = unless_off(Store.store_link)
 M.insert_link = unless_off(Store.insert_link)
 M.insert_last_link = unless_off(Store.insert_last_link)
+M.remove_link = unless_off(Store.remove_link)
 M.create_id = unless_off(Store.create_id)
 
 ---@return string?

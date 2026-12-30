@@ -148,6 +148,7 @@ others right under it:
 | `ls`                    | Store a link to the paragraph, list item or heading               |
 | `ll`                    | Insert a stored link or a new one, change the one under the cursor; also on a selection |
 | `lS`                    | Insert the link stored last                                       |
+| `ld`                    | Remove the link under the cursor, keep its text                   |
 | `I`                     | Add an ID to link to                                              |
 | `-`                     | Change the list's bullets: `-` `+` `*` `1.` `1)`; on other lines the same as `i` |
 | `i`                     | Turn a line or a heading into a list item, or an item into text   |

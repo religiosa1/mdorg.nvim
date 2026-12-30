@@ -353,10 +353,39 @@ describe("links and IDs", function()
 		end)
 	end)
 
+	describe("remove_link", function()
+		for _, case in ipairs({
+			{ "é [b *c*](x.md 'd') e", "é b *c* e" },
+			{ "é [](x.md) e", "é x.md e" },
+			{ "[]()", "" },
+			{ "é [[c#d|b]] e", "é b e" },
+			{ "é [[c#d]] e", "é c#d e" },
+			{ "é <https://e.com> e", "é https://e.com e" },
+			{ "é [![i](p.png)](x.md) e", "é ![i](p.png) e" },
+			{ "| [[c\\|b]] |", "| b |", "| - |" },
+		}) do
+			it(("leaves %q of %q"):format(case[2], case[1]), function()
+				open("a.md", { case[1], case[3] }, 1, math.min(4, #case[1] - 1))
+				assert.is_true(links.remove_link())
+				assert.same({ case[2], case[3] }, get_buf())
+				assert.same({ 1, #(case[1]:match("^[^%[<]*")) }, vim.api.nvim_win_get_cursor(0))
+			end)
+		end
+
+		it("changes nothing without a link, or on other kinds", function()
+			open("a.md", { "text ![a](b.png)" })
+			assert.is_false(links.remove_link())
+			vim.api.nvim_win_set_cursor(0, { 1, 7 })
+			assert.is_true(links.remove_link())
+			assert.same({ "text ![a](b.png)" }, get_buf())
+			assert.same(1, #messages)
+		end)
+	end)
+
 	it("do nothing with editing turned off", function()
 		links.setup({ editing = false })
 		open("a.md", { "# A" })
-		for _, action in ipairs({ "store_link", "insert_link", "insert_last_link", "create_id" }) do
+		for _, action in ipairs({ "store_link", "insert_link", "insert_last_link", "remove_link", "create_id" }) do
 			assert.is_false(links[action]())
 		end
 		assert.same({}, messages)

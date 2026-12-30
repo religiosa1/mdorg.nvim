@@ -1,5 +1,4 @@
 -- Storing links to a place and inserting them elsewhere, as org-store-link and org-insert-link
--- TODO: no way to remove a link and keep its text (doom's +org/remove-link), add it when missed
 local AtCursor = require("mdorg.link.at-cursor")
 local Config = require("mdorg.link.config")
 local Ids = require("mdorg.link.ids")
@@ -12,6 +11,8 @@ local M = {}
 ---@field path string absolute
 ---@field fragment string "" for the file itself, otherwise starts with #
 ---@field text string
+
+local CANT_CHANGE = "Can't change an image, a reference link or an email"
 
 ---@type mdorg.StoredLink[] newest first
 local stored = {}
@@ -168,7 +169,7 @@ local function replacer(range)
 		local buf = vim.api.nvim_get_current_buf()
 		vim.api.nvim_buf_set_text(buf, range[1], range[2], range[3], range[4], { text })
 		if vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_buf(win) == buf then
-			vim.api.nvim_win_set_cursor(win, { range[1] + 1, range[2] + #text - 1 })
+			vim.api.nvim_win_set_cursor(win, { range[1] + 1, math.max(range[2] + #text - 1, 0) })
 		end
 	end)
 end
@@ -266,7 +267,7 @@ function M.insert_link()
 	else
 		local link = AtCursor.get()
 		if link and link.is_other then
-			notify("Can't change an image, a reference link or an email")
+			notify(CANT_CHANGE)
 			return true
 		elseif link then
 			edit(link)
@@ -324,6 +325,24 @@ function M.insert_last_link()
 	end
 	replacer(after_cursor())(format_link(target_from_here(link), link.text))
 	forget(link)
+	return true
+end
+
+---Remove the link under the cursor and keep its text, or its target without one (doom's
+---+org/remove-link)
+---@return boolean # false when there's no link
+function M.remove_link()
+	local link = AtCursor.get()
+	if not link then
+		return false
+	end
+	if link.is_other then
+		notify(CANT_CHANGE)
+		return true
+	end
+	local has_text = link.text and link.text ~= ""
+	replacer(link.range)(has_text and link.text or link.target or "")
+	vim.api.nvim_win_set_cursor(0, { link.range[1] + 1, link.range[2] })
 	return true
 end
 

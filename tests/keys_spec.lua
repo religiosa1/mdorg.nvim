@@ -307,7 +307,7 @@ describe("key preset", function()
 
 	it("doesn't map what's turned off in the options", function()
 		open({ "text" }, 1, 0, { link = { editing = false } })
-		for _, lhs in ipairs({ " mls", " mll", " mlS", " mI" }) do
+		for _, lhs in ipairs({ " mls", " mll", " mlS", " mld", " mI" }) do
 			assert.same({}, vim.fn.maparg(lhs, "n", false, true))
 		end
 		assert.same({}, vim.fn.maparg(" mll", "x", false, true))
