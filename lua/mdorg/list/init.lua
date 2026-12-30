@@ -58,6 +58,20 @@ local function content_offset(item, marker)
 	return #marker + width
 end
 
+---@param siblings TSNode[]
+---@return string? # blank line between the items; nil unless all of them are separated by one:
+---a single gap may split a list into groups
+local function separator_of(siblings)
+	local separator
+	for i = 2, #siblings do
+		separator = Items.get_line(siblings[i]:start() - 1)
+		if not Items.is_blank(separator) then
+			return nil
+		end
+	end
+	return separator
+end
+
 --- Add empty items next to the current one and start insert mode in the outermost.
 --- Like doom, never splits the text: "below" is past the item's children.
 ---@param direction "above"|"below"
@@ -79,14 +93,7 @@ function M.insert_item(direction, count)
 	local digits = line.digits
 	local checkbox = line.state and Config.box("unchecked") .. " " or ""
 
-	-- loose lists stay loose: repeat the blank line separating the neighbours
-	local separator
-	local later_sibling = siblings[index + 1] or (index > 1 and item)
-	if later_sibling then
-		local before = Items.get_line(later_sibling:start() - 1)
-		separator = Items.is_blank(before) and before or nil
-	end
-
+	local separator = separator_of(siblings)
 	local renumber = digits and not has_same_numbers(siblings)
 	if renumber then
 		for i = #siblings, below and index + 1 or index, -1 do

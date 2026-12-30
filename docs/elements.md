@@ -11,8 +11,8 @@ function returns false when the cursor isn't in a list, so its key can fall back
 
 - `insert_item(direction, count?)`: new empty sibling `"above"` or `"below"` the
   current item, and start insert mode in it. Never splits the text: `"below"` is past
-  the item's children. An item with a checkbox gets an unchecked one, loose lists stay
-  loose.
+  the item's children. An item with a checkbox gets an unchecked one. The new item is
+  separated by a blank line only when all the items of the list are.
 - `insert_item_at_cursor(count?)`: the same, as org's `M-RET`: above when the cursor
   is at or before the item's text, else below.
 - `change_level(direction)`: `"indent"` or `"outdent"` the current item only, as org's
