@@ -29,6 +29,11 @@ describe("registers cols_to_reg / cols_from_reg", function()
 		assert.same(one, registers.cols_from_reg("z"))
 	end)
 
+	it("keeps cells in their rows when lines have fewer cells", function()
+		vim.fn.setreg("z", { "h1", "b1", "b2|x2", "b3|x3", "b4" }, "l")
+		assert.same({ { "h1", "b1", "b2", "b3", "b4" }, { "", "", "x2", "x3", "" } }, registers.cols_from_reg("z"))
+	end)
+
 	it("writes to every register in a list", function()
 		registers.cols_to_reg(columns, { "z", "x" })
 		assert.same(vim.fn.getreg("z", 1, true), vim.fn.getreg("x", 1, true))

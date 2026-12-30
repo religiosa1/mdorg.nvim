@@ -45,7 +45,7 @@ local function columns_to_lines(columns)
 		for c = 1, #columns do
 			row[c] = columns[c][r] or ""
 		end
-		lines[r] = TableParser.join_inner(row)
+		lines[r] = TableParser.join_row(row)
 	end
 	return lines
 end
@@ -54,12 +54,17 @@ end
 --- @param lines string[]
 --- @return string[][]
 local function lines_to_columns(lines)
+	-- register lines have no outer border, so every segment is a real column
+	local rows = vim.tbl_map(TableParser.split_row, lines)
+	local ncols = 0
+	for _, row in ipairs(rows) do
+		ncols = math.max(ncols, #row)
+	end
 	local columns = {}
-	for r, line in ipairs(lines) do
-		-- register lines have no outer border, so every segment is a real column
-		for c, cell in ipairs(TableParser.split_row(line)) do
-			columns[c] = columns[c] or {}
-			columns[c][r] = cell
+	for c = 1, ncols do
+		columns[c] = {}
+		for r, row in ipairs(rows) do
+			columns[c][r] = row[c] or ""
 		end
 	end
 	return columns

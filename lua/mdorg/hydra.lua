@@ -8,8 +8,9 @@ local directions = { h = "left", j = "down", k = "up", l = "right" }
 ---@param action fun(direction: Direction)
 function M.start(label, action)
 	-- render-markdown's decorations lag behind the edits: show raw text meanwhile
-	local render = package.loaded["render-markdown"] and require("render-markdown")
-	if render then
+	local render = package.loaded["render-markdown"]
+	local was_rendered = render and render.get(vim.api.nvim_get_current_buf())
+	if was_rendered then
 		render.buf_disable()
 	end
 
@@ -40,7 +41,7 @@ function M.start(label, action)
 	end)
 
 	vim.api.nvim_echo({ { "" } }, false, {})
-	if render then
+	if was_rendered then
 		render.buf_enable()
 	end
 	if not ok then

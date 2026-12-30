@@ -52,13 +52,8 @@ local function merge_wrapped(lines)
 	local row = {}
 	for _, cells in ipairs(lines) do
 		for c, cell in ipairs(cells) do
-			if cell ~= "" then
-				row[c] = row[c] and row[c] .. " " .. cell or cell
-			end
+			row[c] = vim.trim((row[c] or "") .. " " .. cell)
 		end
-	end
-	for c = 1, #row do
-		row[c] = row[c] or ""
 	end
 	return row
 end

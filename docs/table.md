@@ -290,7 +290,7 @@ Like conform's autoformat toggle in LazyVim, it's overridden at runtime by
 `vim.g.mdorg_table_auto_align`, and that by the buffer-local
 `vim.b.mdorg_table_auto_align`; `nil` falls through to the next one.
 `realign_allowed(buf)` is false only when one of the variables turned it off, whatever
-the option is: what to check before realigning a table on another occasion.
+the option is, or when the buffer isn't `modifiable`: what to check before realigning a table on another occasion.
 `auto_align_enabled(buf)` tells which applies, e.g. for
 [snacks](https://github.com/folke/snacks.nvim) toggles:
 

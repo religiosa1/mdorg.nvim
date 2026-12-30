@@ -105,7 +105,7 @@ function M.regions(_, ai_type)
 	local row = vim.fn.line(".") - 1
 	parser:parse({ row, row + 1 })
 	local regions = {}
-	local node = vim.treesitter.get_node({ ignore_injections = false })
+	local node = vim.treesitter.get_node({ lang = "markdown", ignore_injections = false })
 	while node do
 		local around, inner = markup_ranges(node)
 		if around and inner then

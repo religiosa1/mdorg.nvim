@@ -37,6 +37,18 @@ local function table_nav(method)
 	}
 end
 
+---Whether <CR> would insert the match selected in the completion menu: not after e.g.
+---<C-n>, which has inserted it already
+---@return boolean
+local function has_pending_completion()
+	if vim.fn.pumvisible() == 0 then
+		return false
+	end
+	local word = vim.tbl_get(vim.fn.complete_info({ "completed" }), "completed", "word")
+	local before_cursor = vim.api.nvim_get_current_line():sub(1, vim.api.nvim_win_get_cursor(0)[2])
+	return word ~= nil and not vim.endswith(before_cursor, word)
+end
+
 ---@param tables table
 ---@param direction Direction
 local function move_row_or_column(tables, direction)
@@ -160,6 +172,8 @@ local function toggle_heading(subtree)
 	return handled
 end
 
+local next_row = table_nav("next_row")
+
 ---@type table<string, mdorg.Handler[]>
 M.chains = {
 	-- doom's RET: follow the link or footnote, type a new value into the cell, update the cookie, toggle the checkbox
@@ -172,7 +186,14 @@ M.chains = {
 		call("list", "update_statcookies", { at_cursor = true }),
 		call("list", "toggle_checkbox", { text_only = true }),
 	},
-	next_row = { table_nav("next_row") },
+	next_row = {
+		{
+			"table",
+			function(tables)
+				return not has_pending_completion() and next_row[2](tables)
+			end,
+		},
+	},
 	next_cell = { table_nav("next_cell") },
 	prev_cell = { table_nav("prev_cell") },
 	-- vim's o/O, where they'd break a table

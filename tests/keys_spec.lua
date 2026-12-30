@@ -295,6 +295,44 @@ describe("key preset", function()
 		assert.same(ragged, get_buf())
 	end)
 
+	it("only moves in the tables of a read-only buffer", function()
+		local ragged = { "| a | b |", "| - | - |", "| x | long |", "| z | w |" }
+		open(ragged, 3, 2)
+		vim.bo.modifiable = false
+		press("<Tab>")
+		assert.same({ 3, 6 }, vim.api.nvim_win_get_cursor(0))
+		press("<CR>")
+		assert.same(4, vim.fn.line("."))
+		assert.same(ragged, get_buf())
+	end)
+
+	it("links and markup work in a filetype that has no parser of its own", function()
+		open({ "a [text](#x) **bold**" }, 1, 3, { filetypes = { foo = true } }, "foo")
+		assert.same("#x", require("mdorg.link").target_at_cursor())
+		vim.api.nvim_buf_set_lines(0, 0, -1, false, { "a [[note]] **bold**" })
+		assert.same("note", require("mdorg.link").target_at_cursor())
+		vim.api.nvim_win_set_cursor(0, { 1, 14 })
+		press("cienew<Esc>")
+		assert.same({ "a [[note]] **new**" }, get_buf())
+	end)
+
+	it("insert <CR> takes the selected completion, then goes to the next row", function()
+		local completeopt = vim.o.completeopt
+		vim.o.completeopt = "menuone,noinsert"
+		open({ "foobar", "", "| a      |", "| ------ |", "| x      |", "| z      |" }, 5, 2)
+		press("cwfoo<C-n><CR><Esc>")
+		assert.is_true(vim.startswith(get_buf()[5], "| foobar "))
+		assert.same(6, #get_buf())
+		assert.same(5, vim.fn.line("."))
+		-- already inserted: nothing is left to take
+		vim.o.completeopt = "menuone"
+		open({ "foobar", "", "| a      |", "| ------ |", "| x      |", "| z      |" }, 5, 2)
+		press("cwfoo<C-n><CR><Esc>")
+		assert.same(6, #get_buf())
+		assert.same(6, vim.fn.line("."))
+		vim.o.completeopt = completeopt
+	end)
+
 	it("maps leader keys, telling when they have nothing to act on", function()
 		open({ "# A" }, 1, 0)
 		press("<Space>msl")
@@ -443,6 +481,27 @@ describe("key preset", function()
 		press("u")
 		assert.same("|    | y   |", before[3])
 		assert.same(before, get_buf())
+	end)
+
+	it("a hjkl mode hides render-markdown only where it's on", function()
+		local loaded, enabled, calls = package.loaded["render-markdown"], true, {}
+		package.loaded["render-markdown"] = {
+			get = function()
+				return enabled
+			end,
+			buf_disable = function()
+				table.insert(calls, "disable")
+			end,
+			buf_enable = function()
+				table.insert(calls, "enable")
+			end,
+		}
+		open(tbl, 3, 2)
+		press(" mbm<Esc>")
+		enabled = false
+		press(" mbm<Esc>")
+		package.loaded["render-markdown"] = loaded
+		assert.same({ "disable", "enable" }, calls)
 	end)
 
 	it("works after the buffer was deleted and opened again", function()

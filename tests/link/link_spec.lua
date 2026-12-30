@@ -69,6 +69,15 @@ describe("link", function()
 		assert.is_nil(opened)
 	end)
 
+	it("opens .markdown notes too", function()
+		vim.fn.writefile({ "# x" }, dir .. "/x.markdown")
+		open_note("[n](../x.markdown)", "n")
+		vim.bo.modified = false
+		assert.is_true(links.follow())
+		assert.are.equal("x.markdown", vim.fn.expand("%:t"))
+		assert.is_nil(opened)
+	end)
+
 	it("opens other files in the system app", function()
 		open_note("[p](../pic.png)", "p")
 		assert.is_true(links.follow())

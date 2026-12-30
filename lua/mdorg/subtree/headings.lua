@@ -11,17 +11,6 @@ local M = {}
 ---@field setext boolean
 ---@field text string heading text, without markers
 
-local LEVELS = {
-	atx_h1_marker = 1,
-	atx_h2_marker = 2,
-	atx_h3_marker = 3,
-	atx_h4_marker = 4,
-	atx_h5_marker = 5,
-	atx_h6_marker = 6,
-	setext_h1_underline = 1,
-	setext_h2_underline = 2,
-}
-
 local query
 
 -- headings inside list items or block quotes don't structure the document
@@ -50,7 +39,8 @@ local function to_heading(node, source)
 		text = "",
 	}
 	for child in node:iter_children() do
-		heading.level = heading.level or LEVELS[child:type()]
+		-- atx_h1_marker or setext_h1_underline
+		heading.level = heading.level or tonumber(child:type():match("_h(%d)_"))
 	end
 	local content = node:field("heading_content")[1]
 	if content then

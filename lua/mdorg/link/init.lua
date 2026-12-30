@@ -82,7 +82,7 @@ function M.follow()
 	end
 	if path == "" or not vim.uv.fs_stat(file) then
 		vim.notify("Link target not found: " .. target, vim.log.levels.WARN, { title = "mdorg" })
-	elseif file:match("%.md$") then
+	elseif file:match("%.md$") or file:match("%.markdown$") then
 		vim.cmd.edit(vim.fn.fnameescape(file))
 	else
 		system_open(file)

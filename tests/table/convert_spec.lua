@@ -101,6 +101,18 @@ describe("convert box tables", function()
 		}, { direction = "to_tsv" }))
 	end)
 
+	it("keeps the cells after a blank one, when rules separate the body rows", function()
+		assert.same({ "a\tb\tc", "\t\t3", "y\t\t6" }, Convert.convert({
+			"┌───┬───┬───┐",
+			"│ a │ b │ c │",
+			"├───┼───┼───┤",
+			"│   │   │ 3 │",
+			"├───┼───┼───┤",
+			"│ y │   │ 6 │",
+			"└───┴───┴───┘",
+		}, { direction = "to_tsv" }))
+	end)
+
 	it("drops a footer, keeps a row of blank cells", function()
 		assert.same({ "a\tb", "int32\tint32", "1\t2", "\t", "3\t4" }, Convert.convert({
 			"┌───────┬───────┐",

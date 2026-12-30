@@ -20,12 +20,12 @@ The module handles only editing/input part of it, no agenda, rendering, etc.
 No keys are mapped by default, the preset is opt-in. All actions can be undone.
 
 Plays along nicely with [mini.nvim](https://nvim-mini.org/mini.nvim/) plugins,
-but don't require them.
+but doesn't require them.
 
 ## Modules
 
 Each module can work as a standalone thing, if you don't want to go with the
-full experience, you can pick and choose only tthe functionality you require:
+full experience, you can pick and choose only the functionality you require:
 
 | Module          | What for                                                 | Docs                         |
 | --------------- | -------------------------------------------------------- | ---------------------------- |
@@ -54,8 +54,8 @@ textobject geometry they share.
 
 ### What actions return
 
-Emacs has filter for keymaps, meaning single `<Tab>` key can do multiple things
-at once, based on the cursor underneath it. The plugins sticks to the following
+Emacs has a filter for keymaps, meaning a single `<Tab>` key can do multiple things
+at once, based on the cursor underneath it. The plugin sticks to the following
 convention to handle it, if a handler returns:
 
 - `false`: there was nothing for the action at the cursor. It changed nothing and said

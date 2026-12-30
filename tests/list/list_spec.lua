@@ -110,6 +110,18 @@ describe("list", function()
 		{ "first kid", "indent", { "- a", "  - b|b", "  - c" } },
 		{ "leaves children", "indent", { "- a", "- b|b", "  - k" }, { "- a", "  - b|b", "  - k" } },
 		{ "joins children", "indent", { "- a", "  * x", "- b|b" }, { "- a", "  * x", "  * b|b" } },
+		{
+			"lazy continuation",
+			"indent",
+			{ "  - a", "  - b|b", "or tea", " or tea" },
+			{ "  - a", "    - b|b", "or tea", " or tea" },
+		},
+		{
+			"lazy continuation in a block quote",
+			"indent",
+			{ ">   - a", ">   - b|b", "> or tea" },
+			{ ">   - a", ">     - b|b", "> or tea" },
+		},
 		{ "body", "indent", { "- a", "- b|b", "  cont", "", "  p" }, { "- a", "  - b|b", "    cont", "", "    p" } },
 		{ "numbers", "indent", { "1. a", "2. b|b", "3. c" }, { "1. a", "   1. b|b", "2. c" } },
 		{ "same numbers", "indent", { "1. a", "1. b|b", "1. c" }, { "1. a", "   1. b|b", "1. c" } },

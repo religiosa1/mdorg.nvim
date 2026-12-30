@@ -679,11 +679,13 @@ end
 
 ---Whether editing a table may realign it: false once auto-align was turned off with
 ---`vim.b`/`vim.g.mdorg_table_auto_align`, to keep the text of somebody else's table as it
----is. Unlike `auto_align_enabled` the `align.on_insert_leave` option doesn't matter.
+---is, and in a buffer that isn't 'modifiable'. Unlike `auto_align_enabled` the
+---`align.on_insert_leave` option doesn't matter.
 ---@param buf? integer default current
 ---@return boolean
 function M.realign_allowed(buf)
-	return vim.F.if_nil(vim.b[buf or 0].mdorg_table_auto_align, vim.g.mdorg_table_auto_align, true) == true
+	return vim.bo[buf or 0].modifiable
+		and vim.F.if_nil(vim.b[buf or 0].mdorg_table_auto_align, vim.g.mdorg_table_auto_align, true) == true
 end
 
 ---@param opts? MarkdownTablePluginConfig

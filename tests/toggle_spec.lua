@@ -73,6 +73,7 @@ describe("list.toggle_item", function()
 		{ "a line", "a\nb@\nc", "a\n- b\nc" },
 		{ "all lines, skipping items and blank ones", "$a\n\n- b\nc@", "- a\n\n- b\n- c" },
 		{ "a quoted line", "> a@", "> - a" },
+		{ "an item with a lazy continuation", "  - buy@ milk\nor tea", "  buy milk\nor tea" },
 		{ "an item on the first line", "- [x] a@\n  more\n  - kid", "a\nmore\n- kid" },
 		{ "a selection of nested items", "$- a\n  - b\n    - c@", "a\nb\nc" },
 		{ "an item in the middle", "1. a\n2. b@\n3. c", "1. a\n\nb\n\n3. c" },

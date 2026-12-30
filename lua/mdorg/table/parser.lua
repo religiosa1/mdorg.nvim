@@ -152,15 +152,9 @@ end
 --- borderless register block and a real table row can't drift apart.
 --- @param cells string[]
 --- @return string
-function M.join_inner(cells)
+function M.join_row(cells)
 	return table.concat(cells, "|")
 end
-
--- This is literally the same thing, but just keeping it here for semantic difference
---
---- Rebuild a bordered row from a full `split_row` list (outer extras + inner columns).
---- @type fun(cells: string[]): string cells as split_row returns them, with left and right extras
-M.join_row = M.join_inner
 
 --- A header separator cell, e.g. ` :--: `
 --- @param cell string

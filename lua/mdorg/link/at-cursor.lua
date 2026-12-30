@@ -26,7 +26,7 @@ local function wiki_link()
 		end
 		if col + 1 <= last then
 			-- treesitter has no wiki links and sees [[x]] as [x] in brackets; in code it sees no link at all
-			local node = vim.treesitter.get_node({ pos = { row - 1, first }, ignore_injections = false })
+			local node = vim.treesitter.get_node({ pos = { row - 1, first }, lang = "markdown", ignore_injections = false })
 			if not node or node:type() ~= "shortcut_link" then
 				return nil
 			end
@@ -57,7 +57,7 @@ local other_types = {
 
 ---@return mdorg.Link? [text](target) or <url>, also around an image; else one of the other types
 local function inline_link()
-	local node = vim.treesitter.get_node({ ignore_injections = false })
+	local node = vim.treesitter.get_node({ lang = "markdown", ignore_injections = false })
 	local other
 	while node do
 		if node:type() == "uri_autolink" then

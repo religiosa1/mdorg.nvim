@@ -257,8 +257,8 @@ function M.shift_rows(first, last, col, amount)
 	for row = first, last - 1 do
 		local line = M.get_line(row)
 		local spaces = line:sub(col + 1):match("^%s*")
-		-- lazy continuation lines have no indent to change
-		if not M.is_blank(line) and spaces ~= "" then
+		-- lazy continuation lines have no indent to change, but may have spaces in their text at `col`
+		if not M.is_blank(line) and spaces ~= "" and M.is_blank(line:sub(1, col)) then
 			local indent = Region.shift_indent(spaces, amount, Region.columns(line:sub(1, col)))
 			vim.api.nvim_buf_set_text(0, row, col, row, col + #spaces, { indent })
 		end

@@ -40,17 +40,21 @@ local function buf_path(buf)
 end
 
 -- bufnr() would take the path as a pattern and accept partial matches (`a.md` in `a.mdx`)
-local function loaded_buf(path)
+---@return table<string, integer> buffers by path
+local function loaded_buffers()
+	local buffers = {}
 	for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-		if vim.api.nvim_buf_is_loaded(buf) and buf_path(buf) == path then
-			return buf
+		local path = vim.api.nvim_buf_is_loaded(buf) and buf_path(buf)
+		if path then
+			buffers[path] = buf
 		end
 	end
+	return buffers
 end
 
--- headings of a file, from its buffer if loaded, as that may hold unsaved changes
-local function file_headings(path)
-	local buf = loaded_buf(path)
+---@param path string
+---@param buf? integer the file's buffer if loaded, as that may hold unsaved changes
+local function file_headings(path, buf)
 	if buf then
 		return Headings.from_buffer(buf)
 	end
@@ -109,9 +113,10 @@ function M.targets(src, scope)
 	local targets = {}
 	add_file_targets(targets, { buf = src.buf, label = label(src_path) }, src.headings, src)
 	if scope == "dir" then
+		local buffers = loaded_buffers()
 		-- outside a project it may be the home directory: too much to search it all
 		for _, path in ipairs(markdown_files(root, project and math.huge or 1)) do
-			local headings = path ~= src_path and file_headings(path)
+			local headings = path ~= src_path and file_headings(path, buffers[path])
 			if headings then
 				add_file_targets(targets, { path = path, label = label(path) }, headings)
 			end

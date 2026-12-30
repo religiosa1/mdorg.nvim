@@ -62,13 +62,9 @@ describe("parser split_row/join_row round-trip", function()
 	end)
 end)
 
-describe("parser.join_inner", function()
+describe("parser.join_row", function()
 	it("joins cells borderless, no outer pipes", function()
-		assert.equals(" a | b ", parser.join_inner({ " a ", " b " }))
-	end)
-
-	it("is the same op as join_row", function()
-		assert.equals(parser.join_inner, parser.join_row)
+		assert.equals(" a | b ", parser.join_row({ " a ", " b " }))
 	end)
 end)
 
