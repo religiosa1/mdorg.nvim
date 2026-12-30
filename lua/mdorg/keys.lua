@@ -16,7 +16,9 @@ local M = {}
 ---@field [2] string lhs
 ---@field [3] mdorg.Action
 ---@field [4] string description
----@field checkboxes? boolean not mapped with `list.checkboxes = false`
+---@field option? { [1]: mdorg.Module, [2]: string } not mapped when this option of a module is false
+
+local CHECKBOXES, LINK_EDITING = { "list", "checkboxes" }, { "link", "editing" }
 
 ---@type mdorg.KeySpec[]
 M.preset = {
@@ -40,11 +42,15 @@ M.preset = {
 	{ "nxo", "]l", { "link", "next_link" }, "Next link" },
 	{ "nxo", "[l", { "link", "prev_link" }, "Previous link" },
 
-	{ "nx", "<localleader>x", { "list", "toggle_checkbox" }, "Toggle checkbox", checkboxes = true },
-	{ "nx", "<localleader>X", { "list", "toggle_checkbox_presence" }, "Add or remove checkbox", checkboxes = true },
-	{ "n", "<localleader>#", { "list", "update_statcookies" }, "Update statistics cookies", checkboxes = true },
+	{ "nx", "<localleader>x", { "list", "toggle_checkbox" }, "Toggle checkbox", option = CHECKBOXES },
+	{ "nx", "<localleader>X", { "list", "toggle_checkbox_presence" }, "Add or remove checkbox", option = CHECKBOXES },
+	{ "n", "<localleader>#", { "list", "update_statcookies" }, "Update statistics cookies", option = CHECKBOXES },
 
 	{ "n", "<localleader>f", { "link", "footnote" }, "New footnote, or jump to its other end" },
+	{ "n", "<localleader>ls", { "link", "store_link" }, "Store link", option = LINK_EDITING },
+	{ "nx", "<localleader>ll", { "link", "insert_link" }, "Insert or change link", option = LINK_EDITING },
+	{ "n", "<localleader>lS", { "link", "insert_last_link" }, "Insert last stored link", option = LINK_EDITING },
+	{ "n", "<localleader>I", { "link", "create_id" }, "Add an ID", option = LINK_EDITING },
 	{ "n", "<localleader>-", "cycle_bullet", "Cycle list bullet, or toggle item" },
 	{ "x", "<localleader>-", { "list", "toggle_item" }, "Toggle list item" },
 	{ "nx", "<localleader>i", { "list", "toggle_item" }, "Toggle list item" },
@@ -116,8 +122,9 @@ M.preset = {
 	{ "nx", "<localleader>beb", { "table", "convert_table", { direction = "to_box" } }, "Table to box-drawing table" },
 }
 
----@type { [1]: string, [2]: string, [3]: mdorg.Module }[]
+---@type { [1]: string, [2]: string, [3]: mdorg.Module, option?: { [1]: mdorg.Module, [2]: string } }[]
 local groups = {
+	{ "<localleader>l", "links", "link", option = LINK_EDITING },
 	{ "<localleader>s", "subtree", "subtree" },
 	{ "<localleader>b", "table", "table" },
 	{ "<localleader>bi", "insert", "table" },
@@ -127,13 +134,19 @@ local groups = {
 	{ "<localleader>be", "export", "table" },
 }
 
+---@param spec { option?: { [1]: mdorg.Module, [2]: string } }
+---@return boolean # false for what's turned off in the options
+local function is_enabled(spec)
+	local option = spec.option
+	return not option or Config.options[option[1]][option[2]] ~= false
+end
+
 ---The preset with the user's overrides applied
 ---@return table<string, table<string, { action: mdorg.Action, desc: string }>> maps mode -> lhs -> action
 local function resolve()
 	local maps = {}
-	local has_checkboxes = Config.options.list.checkboxes ~= false
 	for _, spec in ipairs(M.preset) do
-		if has_checkboxes or not spec.checkboxes then
+		if is_enabled(spec) then
 			for mode in spec[1]:gmatch(".") do
 				maps[mode] = maps[mode] or {}
 				maps[mode][Multikey.normalize(spec[2])] = { action = spec[3], desc = spec[4] }
@@ -236,7 +249,7 @@ function M.attach(buf)
 	local has_which_key, which_key = pcall(require, "which-key")
 	if has_which_key then
 		for _, group in ipairs(groups) do
-			if Config.uses(group[3], buf) then
+			if is_enabled(group) and Config.uses(group[3], buf) then
 				which_key.add({ { group[1], group = group[2], buffer = buf } })
 			end
 		end

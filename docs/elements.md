@@ -117,12 +117,63 @@ A checkbox character wins over a cookie's right after the marker: with
   buffer, in insert mode. A reference without a definition gets one.
 - `target_at_cursor()`: the target as written, nil without a link.
 
+Links to a place in a note are stored first and inserted later, as in org:
+
+- `store_link()`: add a link to the paragraph or list item under the cursor to the list of
+  stored ones, if it has an ID. Otherwise the link is to the heading above, by its ID or
+  text, or to the file when there's no heading (`org-store-link`). The list lasts until
+  Neovim is closed.
+- `insert_link()`: insert a stored link after the cursor, picked with `vim.ui.select`, or type
+  one in. With a part of a line selected, that becomes the text of the link. On a link, change
+  its target and text (`org-insert-link`); images, reference links and emails are left alone.
+- `insert_last_link()`: insert the link stored last, without asking
+  (`org-insert-last-stored-link`).
+- `create_id()`: add an ID to the heading, paragraph or list item under the cursor. Returns false
+  elsewhere.
+
+Paths of inserted links are relative to the file they're in. An inserted link leaves the list.
+
 ```lua
 require("mdorg.link").setup {
   -- how to go to a note the language server resolves
   goto_definition = function() vim.lsp.buf.definition() end,
+  -- false turns off the four functions above: they return false and the preset doesn't map them
+  editing = true,
+  -- how IDs are written: "block", "html" or "attribute"
+  id_style = "block",
+  -- true adds a missing ID when storing a link
+  create_id = false,
+  -- IDs of headings are made of their text; false makes them random, as the others are
+  readable_ids = true,
+  -- links to headings without an ID: "oxide", "github", or a function that takes the text of the
+  -- heading and returns what goes after the #
+  slug = "oxide",
+  -- true keeps inserted links in the list
+  keep_stored = false,
 }
 ```
+
+### Link styles
+
+There's no standard for links into a document, so pick what your tools understand. The
+defaults are for notes and knowledge bases: they're what
+[markdown-oxide](https://github.com/Feel-ix-343/markdown-oxide) follows, and block IDs are
+Obsidian's. For documents read on GitHub use `id_style = "html", slug = "github"`.
+
+| `id_style`    | Written as        | On                              | Followed by              |
+| ------------- | ----------------- | ------------------------------- | ------------------------ |
+| `"block"`     | `text ^id`        | Paragraphs, list items          | markdown-oxide, Obsidian |
+| `"html"`      | `<a id="id"></a>` | Those, and below headings       | GitHub, browsers         |
+| `"attribute"` | `# Heading {#id}` | Headings                        | Pandoc, kramdown, Hugo   |
+
+- IDs of all three styles are found, whichever is configured.
+- Where the configured style can't be, `create_id()` tells so, and links are to the text of the
+  heading. Those break when the heading is renamed.
+- `follow()` leaves IDs to the language server: markdown-oxide doesn't know the `"html"` and
+  `"attribute"` ones.
+- The `"oxide"` slug keeps punctuation, `"github"` drops it.
+- markdown-oxide 0.25 resolves neither `../` paths, so `follow()` only opens the file, nor
+  headings with parentheses or square brackets, which are percent-encoded.
 
 ## mdorg.inline
 

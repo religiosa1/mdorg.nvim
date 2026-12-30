@@ -32,7 +32,7 @@ full experience, you can pick and choose only tthe functionality you require:
 | `mdorg.table`   | Tables: align, navigate, rows and columns, sort, convert | [table](docs/table.md)       |
 | `mdorg.subtree` | Headings: promote, demote, move, refile, toggle          | [subtree](docs/subtree.md)   |
 | `mdorg.list`    | List items: insert, move, change level, toggle, checkboxes | [elements](docs/elements.md) |
-| `mdorg.link`    | Follow links and footnotes, go to the next link, add footnotes | [elements](docs/elements.md) |
+| `mdorg.link`    | Follow, store and insert links, go to the next one, footnotes, IDs | [elements](docs/elements.md) |
 | `mdorg.inline`  | Textobjects for links, code, bold, italic                | [elements](docs/elements.md) |
 | `mdorg.block`   | Textobjects for paragraphs, headings, code blocks; wrap in a code block | [elements](docs/elements.md) |
 
@@ -108,7 +108,7 @@ require("mdorg").setup {
   table = {},
   subtree = {},
   list = {}, -- { checkboxes = false } to do without toggling and counting
-  link = {},
+  link = {}, -- { editing = false } to do without storing and inserting links
 }
 ```
 
@@ -133,7 +133,7 @@ modules not used in a filetype aren't mapped.
 | n, x, o | `]l`, `[l`           |                                     | Next and previous link; takes a count         |
 | x, o    | `ae` `aE` `ar` `aR`  |                                     | Textobjects, see below; with `i` too          |
 
-The rest are under `<localleader>`, as in doom: `s` for subtrees, `b` for tables, the
+The rest are under `<localleader>`, as in doom: `s` for subtrees, `b` for tables, `l` for links, the
 others right under it:
 
 | Key                     | Does                                                              |
@@ -145,6 +145,10 @@ others right under it:
 | `x` `X`                 | Toggle the checkbox, add or remove it; also on a selection or heading |
 | `#`                     | Update the `[/]` and `[%]` counters up to the next heading        |
 | `f`                     | Jump between a footnote and its definition, elsewhere add a new one |
+| `ls`                    | Store a link to the paragraph, list item or heading               |
+| `ll`                    | Insert a stored link or a new one, change the one under the cursor; also on a selection |
+| `lS`                    | Insert the link stored last                                       |
+| `I`                     | Add an ID to link to                                              |
 | `-`                     | Change the list's bullets: `-` `+` `*` `1.` `1)`; on other lines the same as `i` |
 | `i`                     | Turn a line or a heading into a list item, or an item into text   |
 | `h` `*`                 | Turn a line or a list item into a heading, or a heading into text |
@@ -178,6 +182,21 @@ require("mdorg").setup {
   },
 }
 ```
+
+### Links
+
+`\ls` stores a link to where the cursor is, `\ll` inserts it elsewhere, with `\` as
+`<localleader>`. It's meant for notes and knowledge bases rather than for documentation in a
+repository, so by default links are written the way
+[markdown-oxide](https://github.com/Feel-ix-343/markdown-oxide) follows them. For GitHub:
+
+```lua
+require("mdorg").setup {
+  link = { id_style = "html", slug = "github" },
+}
+```
+
+See [link styles](docs/elements.md#link-styles) for the others.
 
 ### Textobjects
 

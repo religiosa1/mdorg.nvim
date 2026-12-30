@@ -55,8 +55,8 @@ full experience, you can pick and choose only tthe functionality you require:
   mdorg.list      List items: insert, move, change level,  elements
                   toggle, checkboxes
 
-  mdorg.link      Follow links and footnotes, go to the    elements
-                  next link, add footnotes
+  mdorg.link      Follow, store and insert links, go to    elements
+                  the next one, footnotes, IDs
 
   mdorg.inline    Textobjects for links, code, bold,       elements
                   italic
@@ -139,7 +139,7 @@ Defaults:
       table = {},
       subtree = {},
       list = {}, -- { checkboxes = false } to do without toggling and counting
-      link = {},
+      link = {}, -- { editing = false } to do without storing and inserting links
     }
 <
 
@@ -190,7 +190,7 @@ action. Keys of modules not used in a filetype aren’t mapped.
                                                i too
   --------------------------------------------------------------------------
 The rest are under `<localleader>`, as in doom: `s` for subtrees, `b` for
-tables, the others right under it:
+tables, `l` for links, the others right under it:
 
   -----------------------------------------------------------------------
   Key                Does
@@ -211,6 +211,15 @@ tables, the others right under it:
 
   f                  Jump between a footnote and its definition,
                      elsewhere add a new one
+
+  ls                 Store a link to the paragraph, list item or heading
+
+  ll                 Insert a stored link or a new one, change the one
+                     under the cursor; also on a selection
+
+  lS                 Insert the link stored last
+
+  I                  Add an ID to link to
 
   -                  Change the list’s bullets: - + * 1. 1); on other
                      lines the same as i
@@ -264,6 +273,23 @@ a function, or a module’s method with its argument:
       },
     }
 <
+
+
+LINKS ~
+
+`\ls` stores a link to where the cursor is, `\ll` inserts it elsewhere, with
+`\` as `<localleader>`. It’s meant for notes and knowledge bases rather than
+for documentation in a repository, so by default links are written the way
+markdown-oxide <https://github.com/Feel-ix-343/markdown-oxide> follows them.
+For GitHub:
+
+>lua
+    require("mdorg").setup {
+      link = { id_style = "html", slug = "github" },
+    }
+<
+
+See link styles <docs/elements.md#link-styles> for the others.
 
 
 TEXTOBJECTS ~

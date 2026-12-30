@@ -305,6 +305,15 @@ describe("key preset", function()
 		assert.same({ "## A" }, get_buf())
 	end)
 
+	it("doesn't map what's turned off in the options", function()
+		open({ "text" }, 1, 0, { link = { editing = false } })
+		for _, lhs in ipairs({ " mls", " mll", " mlS", " mI" }) do
+			assert.same({}, vim.fn.maparg(lhs, "n", false, true))
+		end
+		assert.same({}, vim.fn.maparg(" mll", "x", false, true))
+		assert.is_not_nil(vim.fn.maparg(" mf", "n", false, true).callback)
+	end)
+
 	it("takes overrides, by mode", function()
 		open({ "- a", "- b" }, 2, 2, {
 			keys = {
