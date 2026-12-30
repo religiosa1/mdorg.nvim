@@ -36,6 +36,9 @@ This plugin uses treesitter to get the position of a nearest table in a
 markdown document. The rest of logic is basically splitting/joining by the `|`
 character.
 
+Every line of the table has to start with a `|`: tables in block quotes, or starting
+on the line of a list marker, are left alone.
+
 ### Pipes in cells
 
 A `|` in a cell is written as `\|`, inside code spans too: that's how GFM keeps it

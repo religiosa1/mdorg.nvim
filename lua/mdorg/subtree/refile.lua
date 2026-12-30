@@ -17,13 +17,15 @@ local function is_markdown(name)
 end
 
 -- markdown files under root, hidden directories and node_modules skipped
-local function markdown_files(root)
+---@param root string
+---@param depth integer
+local function markdown_files(root, depth)
 	local files = {}
 	local skip = function(dir)
 		local base = vim.fs.basename(dir)
 		return not base:match("^%.") and base ~= "node_modules"
 	end
-	for name, entry_type in vim.fs.dir(root, { depth = math.huge, skip = skip }) do
+	for name, entry_type in vim.fs.dir(root, { depth = depth, skip = skip }) do
 		if entry_type == "file" and is_markdown(name) then
 			table.insert(files, vim.fs.joinpath(root, name))
 		end
@@ -97,8 +99,9 @@ end
 ---@return RefileTarget[]
 function M.targets(src, scope)
 	local src_path = buf_path(src.buf)
-	local root = src_path and (vim.fs.root(src_path, Config.options.refile.root_markers) or vim.fs.dirname(src_path))
-		or vim.fs.normalize(vim.fn.getcwd())
+	local dir = src_path and vim.fs.dirname(src_path) or vim.fs.normalize(vim.fn.getcwd())
+	local project = vim.fs.root(dir, Config.options.refile.root_markers)
+	local root = project or dir
 	local function label(path)
 		return path and (vim.fs.relpath(root, path) or vim.fn.fnamemodify(path, ":~")) or "[No Name]"
 	end
@@ -106,7 +109,8 @@ function M.targets(src, scope)
 	local targets = {}
 	add_file_targets(targets, { buf = src.buf, label = label(src_path) }, src.headings, src)
 	if scope == "dir" then
-		for _, path in ipairs(markdown_files(root)) do
+		-- outside a project it may be the home directory: too much to search it all
+		for _, path in ipairs(markdown_files(root, project and math.huge or 1)) do
 			local headings = path ~= src_path and file_headings(path)
 			if headings then
 				add_file_targets(targets, { path = path, label = label(path) }, headings)

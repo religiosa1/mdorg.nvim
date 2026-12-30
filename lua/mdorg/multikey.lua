@@ -95,6 +95,10 @@ local function fallback(mode, lhs, buf)
 			keys = map.replace_keycodes == 1 and vim.keycode(keys) or keys
 		end
 	end
+	if mode == "i" and lhs == "<CR>" and not map and vim.fn.pumvisible() == 0 then
+		-- a fed <CR> doesn't expand abbreviations as a typed one does, <C-]> does only that
+		keys = vim.keycode("<C-]>") .. keys
+	end
 	-- "i": run before any keys already typed ahead
 	vim.api.nvim_feedkeys(count .. keys, remap and "im" or "in", false)
 end

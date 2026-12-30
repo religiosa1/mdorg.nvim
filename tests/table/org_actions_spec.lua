@@ -516,6 +516,72 @@ describe("column paste/delete realign", function()
 	end)
 end)
 
+describe("tables with something unusual around", function()
+	before_each(function()
+		Config.setup()
+	end)
+
+	it("column edits and conversion keep the text right below the table", function()
+		local lines = { "| a | b |", "|---|---|", "| 1 | 2 |", "text" }
+		set_buf(lines, 3, 2)
+		MT.paste_column()
+		assert.same({ "| 1   |        | 2   |", "text" }, { unpack(get_buf(), 3) })
+		set_buf(lines, 3, 2)
+		MT.delete_column()
+		assert.same({ "| b   |", "| --- |", "| 2   |", "text" }, get_buf())
+		set_buf(lines, 3, 2)
+		MT.convert_table({ direction = "to_tsv" })
+		assert.same({ "a\tb", "1\t2", "text" }, get_buf())
+	end)
+
+	for name, lines in pairs({
+		["in a block quote"] = { "> | a | b |", "> |---|---|", "> | 1 | 2 |" },
+		["starting on a list marker's line"] = { "- | a | b |", "  |---|---|", "  | 1 | 2 |" },
+		["without outer pipes"] = { "a | b | c", "--- | --- | ---", "1 | 2 | 3" },
+	}) do
+		it("column edits leave alone a table " .. name, function()
+			for _, edit in ipairs({ MT.paste_column, MT.delete_column }) do
+				set_buf(lines, 3, 4)
+				edit()
+				assert.same(lines, get_buf())
+			end
+		end)
+	end
+
+	it("counts a last cell without its pipe as a column", function()
+		local lines = { "| a | b", "| --- | ---", "| 1 | 2" }
+		set_buf(lines, 1, 6) -- on b
+		MT.delete_column()
+		assert.same({ "| a   |", "| --- |", "| 1   |" }, get_buf())
+		set_buf(lines, 1, 2)
+		assert.is_true(MT.next_cell({ align = false }))
+		assert.same({ 1, 6 }, cursor())
+		set_buf({ "| a | b |", "|---|---|", "| 1 | 2", "| 3 | 4 |" }, 1, 6)
+		MT.paste_column()
+		assert.same({ "| 1   | 2   |        |", "| 3   | 4   |        |" }, { unpack(get_buf(), 3) })
+	end)
+
+	it("keeps a converted \\| in its cell when realigned", function()
+		set_buf({ "re\tx", "a\\|b\t1" }, 1, 0)
+		MT.convert_table()
+		local converted = { "| re    | x   |", "| ----- | --- |", "| a\\\\|b | 1   |" }
+		assert.same(converted, get_buf())
+		MT.align()
+		assert.same(converted, get_buf())
+		MT.convert_table()
+		assert.same({ "re\tx", "a\\|b\t1" }, get_buf())
+	end)
+
+	it("doesn't take a line of a math block for a header", function()
+		local lines = { "$$", "|x| = 3", "$$", "", "| $x$ | b" }
+		set_buf(lines, 2, 6)
+		assert.is_false(MT.next_row())
+		assert.same(lines, get_buf())
+		vim.api.nvim_win_set_cursor(0, { 5, 2 })
+		assert.is_true(MT.next_row())
+	end)
+end)
+
 describe("auto align on InsertLeave", function()
 	after_each(function()
 		vim.g.mdorg_table_auto_align = nil

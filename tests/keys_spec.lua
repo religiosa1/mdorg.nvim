@@ -411,6 +411,40 @@ describe("key preset", function()
 		assert.is_true(vim.fn.maparg(" mba", "n", false, true).callback ~= nil)
 	end)
 
+	it("<CR> expands an abbreviation, and changes nothing else", function()
+		open({ "" }, 1, 0)
+		vim.cmd("iabbrev <buffer> teh the")
+		vim.bo.autoindent = true
+		press("i  teh<CR><CR>x<Esc>")
+		assert.same({ "  the", "", "  x" }, get_buf())
+	end)
+
+	it("a hjkl mode is one undo step, apart from the change before it", function()
+		-- as a typed key would make
+		local function break_undo()
+			vim.o.undolevels = vim.o.undolevels
+		end
+		local Tables = require("mdorg.table")
+		local move_row = Tables.move_row
+		Tables.move_row = function(direction)
+			move_row(direction)
+			break_undo()
+		end
+		open(tbl, 3, 2)
+		break_undo()
+		press("x")
+		break_undo()
+		local before = get_buf()
+		press(" mbmjk<Esc>")
+		press(" mbmj<Esc>")
+		Tables.move_row = move_row
+		assert.same({ "| z   | w   |", "|     | y   |" }, { unpack(get_buf(), 3) })
+		press("u")
+		press("u")
+		assert.same("|    | y   |", before[3])
+		assert.same(before, get_buf())
+	end)
+
 	it("works after the buffer was deleted and opened again", function()
 		local path = vim.fn.tempname() .. ".md"
 		vim.fn.writefile({ "# A" }, path)

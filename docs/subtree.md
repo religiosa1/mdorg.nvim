@@ -100,8 +100,9 @@ for their key to fall back, `toggle_heading()` where there can't be a heading.
   to `v:register`; numbered registers shift as with `dd`. `"_"` discards it.
 - `refile({ scope? })`: pick a target and refile the subtree there. `scope` is
   `"buffer"` (default) or `"dir"`: every `.md`/`.markdown` file under the
-  project root (see `refile.root_markers`, falls back to the file's directory),
-  skipping hidden directories and `node_modules`.
+  project root (see `refile.root_markers`), skipping hidden directories and
+  `node_modules`. Outside a project only the file's own directory is searched,
+  without subdirectories.
 - `next_sibling(count?)`, `prev_sibling(count?)`: go to the heading of the same
   level under the same parent, `count` (default `v:count1`) times
   (`org-forward-heading-same-level`, `org-backward-heading-same-level`). From a

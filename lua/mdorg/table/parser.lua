@@ -27,21 +27,28 @@ local function skip_code_span(line, pos)
 	end
 end
 
+--- Position past the escape at `pos`. A pipe right after a backslash is always escaped, as in
+--- GFM, so in `\\\\|` the second backslash belongs to the pipe.
+--- @param text string
+--- @param pos integer 1-based position of a backslash
+--- @return integer
+local function skip_escape(text, pos)
+	return text:sub(pos, pos + 2) == "\\\\|" and pos + 1 or pos + 2
+end
+
 --- @param line string
 --- @param code_spans boolean a bare `|` inside a code span doesn't split
 --- @return string[]
 local function scan_row(line, code_spans)
 	-- byte scan so a `\|` stays inside its cell, and the char before each pipe is
-	-- kept (a regex split would eat both). there's seemingly a discrepancy between
-	-- how CommonMark and github-flavored parsers handle r'\\|' vs '\|', but it's
-	-- such an edge case that I just ignore it.
+	-- kept (a regex split would eat both)
 	local cells = {}
 	local seg_start = 1
 	local pos = 1
 	while pos <= #line do
 		local c = line:sub(pos, pos)
 		if c == "\\" then
-			pos = pos + 2 -- skip the escaped char
+			pos = skip_escape(line, pos)
 		elseif c == "`" and code_spans then
 			pos = skip_code_span(line, pos)
 		elseif c == "|" then
@@ -77,11 +84,24 @@ function M.split_row(line, max_cells)
 	return cells
 end
 
+--- `split_row` for a line of a table: the last cell may miss its trailing pipe, and still
+--- counts as a column. Not for register lines, which have no outer pipes.
+--- @param line string
+--- @param max_cells? integer
+--- @return string[]
+function M.split_table_row(line, max_cells)
+	local cells = M.split_row(line, max_cells)
+	if #cells > 1 and vim.trim(cells[#cells]) ~= "" then
+		cells[#cells + 1] = ""
+	end
+	return cells
+end
+
 --- Cell count of a table's header row, the `max_cells` of `split_row` for its rows
 --- @param header string
 --- @return integer
 function M.header_ncols(header)
-	return #M.split_row(header) - 2
+	return #M.split_table_row(header) - 2
 end
 
 --- Escape every `|` that isn't escaped yet. Within a cell those can only come from code
@@ -98,8 +118,9 @@ function M.escape_bare_pipes(text)
 	while pos <= #text do
 		local c = text:sub(pos, pos)
 		if c == "\\" then
-			out[#out + 1] = text:sub(pos, pos + 1)
-			pos = pos + 2
+			local after = skip_escape(text, pos)
+			out[#out + 1] = text:sub(pos, after - 1)
+			pos = after
 		else
 			if c == "|" then
 				out[#out + 1] = "\\"

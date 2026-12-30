@@ -22,12 +22,8 @@ local M = {}
 ---@param max_cells integer see `TableParser.split_row`
 ---@return string[] cells untrimmed
 local function get_row_cells(line, max_cells)
-	local segs = TableParser.split_row(line, max_cells)
-	local cells = { unpack(segs, 2, #segs - 1) }
-	if #segs > 1 and vim.trim(segs[#segs]) ~= "" then
-		cells[#cells + 1] = segs[#segs]
-	end
-	return cells
+	local segs = TableParser.split_table_row(line, max_cells)
+	return { unpack(segs, 2, #segs - 1) }
 end
 
 ---Trimmed cell content, with code span pipes escaped (see `TableParser.split_row`)
@@ -71,7 +67,7 @@ function M.parse(lines)
 		return nil
 	end
 	local model = {
-		indent = TableParser.split_row(lines[1])[1]:match("^%s*"),
+		indent = TableParser.split_table_row(lines[1])[1]:match("^%s*"),
 		rows = {},
 		align = {},
 		ncols = 0,
@@ -180,7 +176,7 @@ end
 ---@return integer byte_col 0-based
 function M.source_position(model, lines, target)
 	local line_idx = model.has_separator and M.row_to_line(target.row) or target.row
-	local segs = TableParser.split_row(lines[line_idx], model.header_ncols)
+	local segs = TableParser.split_table_row(lines[line_idx], model.header_ncols)
 	-- a short row has no such cell: its last one
 	local col = math.max(1, math.min(target.col, #segs - 2))
 	local pos = col -- the pipes before the cell
@@ -205,7 +201,7 @@ end
 function M.locate(model, lines, line_idx, byte_col)
 	local row = model.has_separator and line_to_row(line_idx) or line_idx
 
-	local segs = TableParser.split_row(lines[line_idx], model.header_ncols)
+	local segs = TableParser.split_table_row(lines[line_idx], model.header_ncols)
 	local hit, hit_start = #segs, 0
 	local pos = 0
 	for i, seg in ipairs(segs) do

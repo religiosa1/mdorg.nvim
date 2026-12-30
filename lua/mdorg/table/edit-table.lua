@@ -1,5 +1,6 @@
 local TableParser = require("mdorg.table.parser")
 local CreateTable = require("mdorg.table.create-table")
+local Region = require("mdorg.region")
 
 local M = {}
 
@@ -36,13 +37,6 @@ end
 --- @field current CursorPosition current cursor position
 --- @field other_end? CursorPosition "other end" of selection in visual mode
 
-local visual_modes = { v = true, V = true, ["\22"] = true } -- \22 is <C-v>, blockwise
-
---- @return boolean
-function M.is_visual_mode()
-	return visual_modes[vim.fn.mode()] == true
-end
-
 --- get start-stop cursors position in visual mode, or current cursor in other modes
 --- @return SelectionCursorsPosition
 function M.get_start_stop_cursors_pos()
@@ -50,7 +44,7 @@ function M.get_start_stop_cursors_pos()
 	local cursors = {
 		current = vim.fn.getpos("."),
 	}
-	if M.is_visual_mode() then
+	if Region.visual_mode() then
 		cursors.other_end = vim.fn.getpos("v")
 	end
 	return cursors
@@ -67,7 +61,9 @@ end
 ---@field search_mode SearchMode
 ---@field pos CursorPosition
 
---- Search the closest markdown table from the current cursor position
+--- Search the closest markdown table from the current cursor position. Only tables with a
+--- leading pipe on every line: ones in block quotes or starting on a list marker's line can't
+--- be edited.
 --- @param args? FindMarkdownTableArgs
 --- @return TablePosition? position of table or nil, if nothing was found
 function M.find_closest_markdown_table(args)
@@ -89,17 +85,16 @@ function M.find_closest_markdown_table(args)
 
 	local best, best_dist = nil, nil
 	for _, node in query:iter_captures(root, 0) do
-		local sr, _, er, ec = node:range()
-		-- a pipe_table's end usually points at the start of the following line
-		local last = (ec == 0 and er > sr) and (er - 1) or er
-		-- whitespace-only cells make the markdown grammar split one visual table into several
-		-- pipe_table nodes (or end it early, the rest in an ERROR node), so grow each one over
-		-- the contiguous block of table rows before matching the cursor against it
-		local first_line, last_line = M.grow_range(sr + 1, last + 1, TableParser.is_table_row)
-		sr, last = first_line - 1, last_line - 1
+		local start = node:start() + 1
+		-- only the start of the node is reliable: it takes in text right below the table, and
+		-- whitespace-only cells split one table into several nodes, or end it early
+		local first_line, last_line = M.grow_range(start, start, TableParser.is_table_row)
+		local sr, last = first_line - 1, last_line - 1
 
 		local candidate, dist = false, nil
-		if cur >= sr and cur <= last then
+		if not TableParser.is_table_row(read_buffer_line(0, start)) then
+			candidate = false
+		elseif cur >= sr and cur <= last then
 			candidate, dist = true, 0
 		elseif search_mode == "backward" and last < cur then
 			candidate, dist = true, cur - last
@@ -155,7 +150,7 @@ function M.get_column_under_pos(args)
 	if line == nil then
 		return 0
 	end
-	local segs = TableParser.split_row(line, header_ncols(args.table_pos))
+	local segs = TableParser.split_table_row(line, header_ncols(args.table_pos))
 
 	-- count the delimiting pipes at or before the cursor, but the rightmost one; a pipe
 	-- belongs to the cell on its right, so the leading pipe yields column 1
@@ -198,7 +193,7 @@ function M.add_column(args)
 	columns = normalize_columns(columns, nrows)
 
 	for line_n, line in ipairs(lines) do
-		local cells = TableParser.split_row(line, max_cells)
+		local cells = TableParser.split_table_row(line, max_cells)
 		if #cells >= 2 then
 			-- clamp into the inner-column range; +1 skips the left extra (cells[1])
 			local at = math.max(1, math.min(#cells - 1, args.column_idx)) + 1
@@ -230,7 +225,7 @@ function M.delete_column(opts)
 	local max_cells = TableParser.header_ncols(lines[1])
 	local columns = vim.iter(lines)
 		:map(function(row)
-			return TableParser.split_row(row, max_cells)
+			return TableParser.split_table_row(row, max_cells)
 		end)
 		:totable()
 
@@ -267,7 +262,19 @@ function M.delete_column(opts)
 	return deleted
 end
 
---- Whether a line is inside a markdown code or HTML block, where `|` lines aren't tables;
+--- @param node? TSNode
+--- @param types table<string, true>
+--- @return boolean
+local function is_inside(node, types)
+	while node and not types[node:type()] do
+		node = node:parent()
+	end
+	return node ~= nil
+end
+
+local NON_TABLE_BLOCKS = { fenced_code_block = true, indented_code_block = true, html_block = true }
+
+--- Whether a line is inside a markdown code, HTML or math block, where `|` lines aren't tables;
 --- false without the markdown parser
 --- @param lnum integer 1-based
 --- @return boolean
@@ -276,16 +283,13 @@ function M.in_non_table_block(lnum)
 	if not ok or parser == nil then
 		return false
 	end
-	parser:parse()
-	local node = parser:named_node_for_range({ lnum - 1, 0, lnum - 1, 0 }, { ignore_injections = true })
-	while node do
-		local type = node:type()
-		if type == "fenced_code_block" or type == "indented_code_block" or type == "html_block" then
-			return true
-		end
-		node = node:parent()
+	parser:parse({ lnum - 1, lnum }) -- math is in an injected tree
+	local position = { lnum - 1, 0, lnum - 1, 0 }
+	if is_inside(parser:named_node_for_range(position, { ignore_injections = true }), NON_TABLE_BLOCKS) then
+		return true
 	end
-	return false
+	local inline = parser:children().markdown_inline
+	return inline ~= nil and is_inside(inline:named_node_for_range(position), { latex_block = true })
 end
 
 --- Contiguous table-row lines around `lnum`. Line based rather than treesitter, as a

@@ -5,13 +5,6 @@ local Region = require("mdorg.region")
 
 local M = {}
 
----Leave visual mode like native `y`/`d` do; `gv` reselects. Call after reading the selection.
-local function exit_visual()
-	if EditTable.is_visual_mode() then
-		vim.cmd("normal! \27")
-	end
-end
-
 function M.create_table()
 	local opts = require("mdorg.table.config").options
 	local CreateTable = require("mdorg.table.create-table")
@@ -106,7 +99,7 @@ end
 function M.delete_column(args)
 	args = args or {}
 	local cursors = EditTable.get_start_stop_cursors_pos()
-	exit_visual()
+	Region.end_visual()
 
 	local table_pos = EditTable.find_closest_markdown_table({
 		pos = cursors.current,
@@ -212,7 +205,7 @@ end
 ---@return integer? last 1-based, inclusive
 local function read_convert_lines()
 	local first, last = get_convert_range()
-	exit_visual()
+	Region.end_visual()
 	if not first then
 		vim.notify("No markdown table or TSV found")
 		return nil
@@ -317,7 +310,7 @@ function M.convert_under_cursor(opts)
 	if not first then
 		first, last = import_block_range(opts)
 	end
-	exit_visual()
+	Region.end_visual()
 	local cur = vim.fn.line(".")
 	return import_range(first or cur, last or cur, opts)
 end
@@ -326,7 +319,7 @@ end
 ---for a size and create a table (org's `C-c |` / Doom's `\bc`)
 ---@param opts? ImportOpts
 function M.create_or_convert(opts)
-	if EditTable.is_visual_mode() then
+	if Region.visual_mode() then
 		M.convert_under_cursor(opts)
 	else
 		M.create_table()
@@ -426,7 +419,7 @@ end
 ---@field next_row? boolean false where next_row would leave the table instead of acting
 ---@field cell? boolean false on the separator row, where blank_cell has nothing to blank
 
----Whether the cursor is in a table outside a code or HTML block. Changes nothing, so
+---Whether the cursor is in a table outside a code, HTML or math block. Changes nothing, so
 ---it's safe in expression mappings, e.g. as a mini.keymap step condition.
 ---@param args? InTableArgs
 ---@return boolean
@@ -567,7 +560,7 @@ end
 function M.blank_cell(args)
 	local cursors = EditTable.get_start_stop_cursors_pos()
 	local linewise = vim.fn.mode() == "V"
-	exit_visual()
+	Region.end_visual()
 	local acted = on_table_at_cursor(function(model, cur, locate)
 		local other_end = cursors.other_end and locate(cursors.other_end[2], cursors.other_end[3] - 1)
 		if other_end and linewise then
@@ -619,7 +612,7 @@ end
 function M.sort(args)
 	args = args or {}
 	local cursors = EditTable.get_start_stop_cursors_pos()
-	exit_visual()
+	Region.end_visual()
 	local methods = require("mdorg.table.config").options.sort.methods --[[@as table<string, SortMethod|false>]]
 	local name, reverse = args.method, args.reverse
 	-- check before prompting, so a key mapped with a fallback doesn't eat a keypress
