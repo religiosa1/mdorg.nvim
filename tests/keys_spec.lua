@@ -245,6 +245,29 @@ describe("key preset", function()
 		assert.same({ "## A", "text", "## B" }, get_buf())
 	end)
 
+	it("<M-CR> adds a heading in place, with another key for after the subtree", function()
+		local after_subtree = { "subtree", "insert_heading", { respect_content = true } }
+		local opts = {
+			subtree = { insert_heading_respect_content = false },
+			keys = { n = { ["<M-C-CR>"] = after_subtree }, i = { ["<M-C-CR>"] = after_subtree } },
+		}
+		open({ "# A", "text" }, 1, 2, opts)
+		press("<M-CR>B<Esc>")
+		assert.same({ "# A", "# B", "text" }, get_buf())
+		open({ "# A", "text" }, 2, 0, opts)
+		press("<M-CR>B <Esc>")
+		assert.same({ "# A", "# B text" }, get_buf())
+		open({ "# A", "text" }, 2, 0, opts)
+		press("i<M-CR>B <Esc>")
+		assert.same({ "# A", "# B text" }, get_buf())
+		open({ "# A", "text" }, 1, 2, opts)
+		press("<M-C-CR>B<Esc>")
+		assert.same({ "# A", "text", "# B" }, get_buf())
+		open({ "# A", "text" }, 1, 2, opts)
+		press("A<M-C-CR>B<Esc>")
+		assert.same({ "# A", "text", "# B" }, get_buf())
+	end)
+
 	it("<M-hjkl> act on headings, items, rows and columns", function()
 		open({ "# A", "# B" }, 1, 0)
 		press("<M-l>")

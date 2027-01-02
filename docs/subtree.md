@@ -18,7 +18,8 @@ It provides actions to:
 - Move a subtree up / down past its sibling (`org-move-subtree-up`,
   `org-move-subtree-down`)
 - Turn text and list items into headings and back (`org-toggle-heading`)
-- Insert a heading of the same level after the subtree (`org-insert-heading`)
+- Insert a heading of the same level after the subtree or at the cursor
+  (`org-insert-heading`)
 - Delete a subtree into a register (`org-cut-subtree`)
 - Refile a subtree under another heading of the buffer, or of any markdown file
   in the project, picked with `vim.ui.select` (`org-refile`)
@@ -74,6 +75,9 @@ Defaults:
 
 ```lua
 {
+  -- add new headings after the subtree; false adds them at the cursor
+  -- (org-insert-heading-respect-content)
+  insert_heading_respect_content = true,
   refile = {
     -- write both files after refiling into another file; org-refile leaves them modified
     write = false,
@@ -108,12 +112,17 @@ for their key to fall back, `toggle_heading()` where there can't be a heading.
   (`org-forward-heading-same-level`, `org-backward-heading-same-level`). From a
   body line they start from its heading; past the last sibling they stay on the
   last one there is.
-- `insert_heading()`: add an empty heading after the subtree, at the level of
-  its heading, and start insert mode at its end. Before the first heading it
-  adds a level 1 heading right above it. As `org-insert-heading` with
-  `org-insert-heading-respect-content` (doom emacs' `M-RET`), without org's
-  blank line guessing: blank lines ending the subtree stay above the new
-  heading, and one more separates it from what follows.
+- `insert_heading({ respect_content? })`: add a heading at the level of the one
+  the cursor is under, level 1 before the first heading, and start insert mode
+  in it (`org-insert-heading`). `respect_content` defaults to the option
+  `insert_heading_respect_content`:
+  - `true`, as in doom emacs: after the subtree, or right above the first
+    heading when the cursor is before it. Blank lines ending the subtree stay
+    above the new heading, and one more separates it from what follows.
+  - `false`, as in plain org: below the cursor line, so the text after it goes
+    under the new heading. In the first column of a heading it's added above,
+    in the first column of any other line that line becomes the heading.
+    Never splits a line and adds no blank lines.
 - `toggle_heading({ strip_checkbox? })`: turn a line of text or a list item into a heading, one level below the
   heading it's under, or a heading into text. In visual mode does to all lines what the first
   one needs, nested items become deeper headings. Returns false in code, tables, block quotes

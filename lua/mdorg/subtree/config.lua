@@ -6,9 +6,11 @@ local M = {}
 
 ---@class MarkdownSubtreeConfig
 ---@field refile? RefileConfig
+---@field insert_heading_respect_content? boolean add new headings after the subtree, not at the cursor (org-insert-heading-respect-content)
 
 ---@type MarkdownSubtreeConfig
 M.defaults = {
+	insert_heading_respect_content = true,
 	refile = {
 		write = false,
 		root_markers = { ".git", ".obsidian" },

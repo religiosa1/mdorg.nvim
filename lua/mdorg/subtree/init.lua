@@ -104,13 +104,24 @@ function M.prev_sibling(count)
 	return report(Ops.goto_sibling("up", count or vim.v.count1))
 end
 
----Adds an empty heading at the current subtree's level after the subtree, and starts insert
----mode on it (org-insert-heading, with org-insert-heading-respect-content as in doom emacs).
+---@class mdorg.InsertHeadingArgs
+---@field respect_content? boolean after the subtree, instead of at the cursor; defaults to the
+---`insert_heading_respect_content` option
+
+---Adds a heading at the current subtree's level, and starts insert mode on it
+---(org-insert-heading).
+---@param args? mdorg.InsertHeadingArgs
 ---@return boolean
-function M.insert_heading()
-	local err = Ops.insert_heading()
+function M.insert_heading(args)
+	local respect_content = args and args.respect_content
+	if respect_content == nil then
+		respect_content = require("mdorg.subtree.config").options.insert_heading_respect_content
+	end
+	local err = Ops.insert_heading(respect_content)
 	if not err then
-		vim.cmd.startinsert({ bang = true })
+		-- a line turned into a heading is typed before, as in org
+		local is_empty = vim.api.nvim_get_current_line():match("^#+ $") ~= nil
+		vim.cmd.startinsert({ bang = is_empty })
 	end
 	return report(err)
 end

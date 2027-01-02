@@ -78,10 +78,29 @@ function M.shift(delta, heading_only)
 	vim.api.nvim_win_set_cursor(0, { row, col })
 end
 
----Adds an empty heading at the level of the one owning the cursor, after its subtree
----(org-insert-heading with org-insert-heading-respect-content), and puts the cursor on it.
+---Adds a heading at the cursor: above a heading from its first column, otherwise below the line.
+---From the first column of any other line, that line becomes the heading.
+---@param buf integer
+---@param heading? Heading the one owning the cursor line
+local function insert_heading_in_place(buf, heading)
+	local row, col = unpack(vim.api.nvim_win_get_cursor(0))
+	local prefix = string.rep("#", heading and heading.level or 1) .. " "
+	local first, last, text = row, row, "" -- replaces the lines after `first` up to `last`
+	if heading and row <= heading.last then
+		first = (row == heading.first and col == 0) and row - 1 or heading.last
+		last = first
+	elseif col == 0 then
+		first, text = row - 1, vim.trim(vim.api.nvim_get_current_line())
+	end
+	vim.api.nvim_buf_set_lines(buf, first, last, false, { prefix .. text })
+	vim.api.nvim_win_set_cursor(0, { first + 1, #prefix })
+end
+
+---Adds a heading at the level of the one owning the cursor (org-insert-heading), and puts the
+---cursor on it.
+---@param respect_content boolean after the subtree, instead of at the cursor
 ---@return string? err
-function M.insert_heading()
+function M.insert_heading(respect_content)
 	local buf = vim.api.nvim_get_current_buf()
 	local headings, err = Headings.from_buffer(buf)
 	if not headings then
@@ -90,6 +109,9 @@ function M.insert_heading()
 	local row = vim.api.nvim_win_get_cursor(0)[1]
 	local line_count = vim.api.nvim_buf_line_count(buf)
 	local index = Model.at(headings, row)
+	if not respect_content then
+		return insert_heading_in_place(buf, headings[index])
+	end
 	local level, last = 1, row -- no headings at all: below the cursor line
 	if index then
 		level, last = headings[index].level, Model.last_line(headings, index, line_count)

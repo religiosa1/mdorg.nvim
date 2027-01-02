@@ -215,7 +215,7 @@ M.chains = {
 	-- doom's C-RET / C-S-RET
 	insert_below = { insert_row("after"), insert_item("below") },
 	insert_above = { insert_row("before"), insert_item("above") },
-	-- org-meta-return, respecting content as in doom
+	-- org-meta-return
 	meta_return = {
 		{
 			"list",

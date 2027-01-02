@@ -176,6 +176,7 @@ require("mdorg").setup {
       ["<M-l>"] = false,
       ["<M-.>"] = "move_right",
       ["<localleader>n"] = { "subtree", "next_sibling" },
+      ["<M-C-CR>"] = { "subtree", "insert_heading", { respect_content = false } },
       -- returning false falls back, except on leader keys
       ["<C-Space>"] = function() return my_action() end,
     },
